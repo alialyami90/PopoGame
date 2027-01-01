@@ -39,6 +39,12 @@ def paint(m,c,o=.85):
 for e in(-1.85,1.85): paint((abs(x-e)<.075)&((y%12)<3.2),'e9e4d4',.95)
 paint(abs(x+5.6)<.08,'d9a441',.95); paint(abs(x-5.6)<.08,'e9e4d4',.9)
 save(col,'road.png')
+# road surface detail: RG = slope of the surface, B = roughness, A = how readily water stands there
+def slope(h,px): return (np.roll(h,1,1)-np.roll(h,-1,1))*px,(np.roll(h,1,0)-np.roll(h,-1,0))*px
+rut=sum(np.exp(-((abs(x-c)-.85)/.36)**2) for c in(-3.7,0,3.7)); big=nz(H,W,5,3,201,5)
+hgt=.55*nz(H,W,130,90,202,3)+.35*nz(H,W,40,26,203,3)-.45*np.exp(-(j/.05)**2)-.22*tar-.25*rut
+nx,ny=slope(hgt,1.0); wet=ss(.40,.66,big*.72+.20*rut+.22*ss(4.6,8.4,abs(x-.85)))
+rgh=.80-.16*rut+.10*(nz(H,W,60,40,204,3)-.5)-.10*tar; save(np.dstack([.5+.5*nx.clip(-1,1),.5+.5*ny.clip(-1,1),rgh,wet]),'road_detail.png')
 # ---------- concrete walls 512x256 (u along 12 m)
 H,W=256,1024; g=nz(H,W,4,12,31,6); col=C('a49c8d')*(.86+.3*(g-.5)+.03*rng.normal(0,1,(H,W)))[...,None]; yy=np.linspace(0,1,H)[:,None]
 streak=nz(H,W,1,90,33,2)*ss(.1,.9,nz(H,W,2,9,34,3)); col*=(1-.45*ss(.45,.85,streak)*(1-.5*yy))[...,None]; col*=(1-.35*ss(.72,1,yy))[...,None]
@@ -47,7 +53,7 @@ sc=ss(.66,.8,nz(H,W,10,7,35,3))*np.exp(-((yy-.55)/.12)**2); col*=(1-.5*sc)[...,N
 # ---------- dry ground
 H=W=512; a,b,c=nz(H,W,4,4,41,6),nz(H,W,24,24,42,4),nz(H,W,3,3,43,3); t=ss(.35,.65,a)[...,None]; col=C('8d8050')*(1-t)+C('6f7343')*t; t2=ss(.56,.72,c)[...,None]; col=col*(1-t2)+C('a5926d')*t2; col*=(.72+.55*b+.06*rng.normal(0,1,(H,W)))[...,None]; save(col,'ground.png')
 # ---------- facades: 4x2 atlas, 512 px each, 8 bays x 8 floors. lit = night emission
-A=np.zeros((1024,2048,3),np.float32); E=np.zeros_like(A)
+A=np.zeros((1024,2048,3),np.float32); E=np.zeros_like(A); M=np.zeros((1024,2048),np.float32)
 spec=[('c9b08c','3b4548','grid'),('a9714f','31383a','brick'),('8fa39a','2f3f45','band'),('d8c9a6','41494a','grid'),('b98a78','343b3d','band'),('7f7a70','2a3338','curtain'),('cdb5a0','47504f','brick'),('9a8c6c','33393a','band')]
 for q,(wall,win,kind) in enumerate(spec):
     n=512; a=np.ones((n,n,3),np.float32)*C(wall); r=np.random.default_rng(60+q); px,py=np.meshgrid((np.arange(n)+.5)/64,(np.arange(n)+.5)/64); bx,by=px%1,py%1; ix,iy=px.astype(int),py.astype(int)
@@ -62,8 +68,8 @@ for q,(wall,win,kind) in enumerate(spec):
     sh=m&~np.roll(m,5,0); glass=np.where(sh[...,None],glass*.45,glass); a=np.where(m[...,None],glass,a)
     drip=nz(n,n,2,60,80+q,2); a*=(1-.22*ss(.5,.85,drip)*~m)[...,None]
     lit=(r.random((8,8))[iy,ix]<.30)&m; warm=np.where((rnd>.3)[...,None],C('ffc476'),C('cfe0d2')); e=np.where(lit[...,None],warm*(.35+.65*rn2)[...,None]*(.6+.4*ss(.9,.2,by))[...,None],0); e=np.where(mull[...,None],e*.3,e)
-    oy,ox=(q//4)*512,(q%4)*512; A[oy:oy+n,ox:ox+n]=a; E[oy:oy+n,ox:ox+n]=e
-save(A,'facades.png'); save(E,'facades_lit.png')
+    oy,ox=(q//4)*512,(q%4)*512; A[oy:oy+n,ox:ox+n]=a; E[oy:oy+n,ox:ox+n]=e; M[oy:oy+n,ox:ox+n]=m&~mull&~blind
+save(A,'facades.png'); save(E,'facades_lit.png'); save(M,'facades_glass.png')
 # ---------- billboards: 2x3 atlas of invented 1970s ads, 1024x512 each -> 1024x768 total
 def ad(w,h,bg,fn): im=Image.new('RGB',(w,h),bg); d=ImageDraw.Draw(im); fn(im,d); return im
 def ctext(d,xy,t,f,c): d.text(xy,t,font=f,fill=c,anchor='mm')
@@ -124,3 +130,16 @@ sky(far,120,16,46,2.4); sky(near,95,10,30,1.9)
 wy,wx=np.mgrid[0:H,0:W]; lit=((wx%4<2)&(wy%5<2)&(r.random((H//5+1,W//4+1))[wy//5,wx//4]<.34)).astype(np.float32)*np.maximum(near,far*.7)
 save(np.dstack([near,far,lit]),'skyline.png')
 c=nz(512,1024,3,4,101,7); c2=nz(512,1024,2,9,102,6); save(ss(.47,.78,c*.6+c2*.4),'clouds.png')
+# ---------- effects: smoke atlas (RG = facing, B = shade, A = density), grass card
+def puffs(seed,n=256):
+    r=np.random.default_rng(seed); yy,xx=np.mgrid[-1:1:n*1j,-1:1:n*1j]; h=np.zeros((n,n),np.float32)
+    for k in range(34):  # a heap of round lobes, biggest in the middle
+        a=r.random()*6.283; q=.56*r.random()**.6; rad=r.uniform(.16,.40)*(1.15-q); d=((xx-q*math.cos(a))**2+(yy-q*math.sin(a))**2)/rad**2; h=np.maximum(h,np.sqrt((1-d).clip(0,1))*rad*1.6+.25*(d<1)*(.6-q))
+    im=Image.fromarray((h/h.max()*255).astype('uint8')).filter(ImageFilter.GaussianBlur(5)); h=np.asarray(im,np.float32)/255; h=h*(.72+.56*nz(n,n,6,6,seed+1,4))
+    gx,gy=(np.roll(h,1,1)-np.roll(h,-1,1))*9,(np.roll(h,1,0)-np.roll(h,-1,0))*9; edge=ss(1.0,.55,np.hypot(xx,yy)); return np.dstack([.5+.5*(gx*.7+xx*.45).clip(-1,1),.5+.5*(-gy*.7-yy*.45).clip(-1,1),(.55+.5*h).clip(0,1),ss(.04,.62,h)*edge])
+save(np.vstack([np.hstack([puffs(300),puffs(310)]),np.hstack([puffs(320),puffs(330)])]),'puffs.png')
+im=Image.new('RGBA',(1024,512),(132,126,74,0)); d=ImageDraw.Draw(im); r=np.random.default_rng(17)
+for i in range(260):
+    bx0=r.uniform(60,964); h0=r.uniform(.35,1)*(430 if 200<bx0<820 else 300); lean=r.normal(0,70); c=int(r.integers(-22,24)); base=(150+c,140+c,82+c//2) if r.random()<.6 else (112+c,118+c,64)
+    d.polygon([(bx0-5,512),(bx0+5,512),(bx0+lean*.45+3,512-h0*.6),(bx0+lean,512-h0),(bx0+lean*.45-3,512-h0*.6)],fill=base+(255,))
+im.resize((512,256),Image.LANCZOS).save(O+'grass.png')

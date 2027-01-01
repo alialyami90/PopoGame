@@ -33,7 +33,7 @@ func _build(paint: String):
 	for z in [-sp[0], -sp[1]]:
 		for q in [-1.0, 1.0]:
 			var piv := Node3D.new(); piv.position = Vector3(q * sp[4], sp[2], z); add_child(piv); var w := Node3D.new(); piv.add_child(w); wheels.append(w)
-			var t := _part(src, "tyre", tyre_mat, w); var h := _part(src, "hub", hub_mat, w); hubs.append(h); h.visibility_range_end = 70; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var t := _part(src, "tyre", tyre_mat, w); var h := _part(src, "hub", hub_mat, w); hubs.append(h); t.visibility_range_end = 170; h.visibility_range_end = 70; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if q > 0: t.rotation.y = PI; h.rotation.y = PI
 	var bl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(2.75, half * 2.35); bl.mesh = pm; bl.material_override = blob_mat; bl.position.y = 0.035; bl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(bl)
 	var ty := 0.78 if kind != "truck" else 0.72; var tx := 0.68 if kind != "truck" else 0.98
@@ -44,7 +44,7 @@ func _build(paint: String):
 	src.free()
 
 func _part(src: Node, n: String, m: Material, to: Node3D) -> MeshInstance3D:
-	var o: MeshInstance3D = src.find_child(n); var i := MeshInstance3D.new(); i.mesh = o.mesh; i.material_override = m; to.add_child(i); return i
+	var o: MeshInstance3D = src.find_child(n); var i := MeshInstance3D.new(); i.mesh = o.mesh; i.material_override = m; i.layers = 3; to.add_child(i); return i
 func _glow(n: String, c: Color, size: float, ps: Array):
 	var m := StandardMaterial3D.new(); m.albedo_texture = load("res://textures/glow.png"); m.albedo_color = c; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.disable_fog = true
 	var nodes := []
