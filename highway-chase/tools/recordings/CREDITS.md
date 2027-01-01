@@ -1,7 +1,7 @@
 # Where the recordings come from
 
 Every recording here is CC0 (public domain), so the files may be shared, changed and used commercially, with no credit required.
-Licences were checked on the source pages on 2027-01-01. `../sounds.py` turns these into the files in `../../sounds`.
+Licences were checked on the source pages on 2027-01-01. `../sounds.py` turns these into the files in `../../sounds`. Only the siren and its fast yelp are made from scratch there.
 
 | File | Recording | By | Used for |
 |---|---|---|---|
