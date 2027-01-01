@@ -1,0 +1,29 @@
+# Menu design
+
+The menu is made of American road signs laid over the live game: the player's own car and officer waiting on the shoulder while traffic passes.
+It should read in one glance and work with one thumb.
+
+## Rules
+
+- **Green board:** goes somewhere or holds information. **Yellow board:** the one main action on the screen, always at the bottom. Never two yellow boards at once.
+- **Yellow diamond:** a power-up the player owns. Bare metal means locked, dark metal means coming later. Pictures are black shapes seen from above.
+- **Dark board with a faint line:** a button that can't be used now. It still says why: a price, "In use" or "Coming later".
+- Everything to press sits in the lower half and is at least 48 points high (89 units on a screen 720 wide).
+- Text over the scene has the dark fade behind it. Keep the middle of the screen clear for the car.
+- Write plainly: "Unlock for 500", "Give up", "2,000 coins to go".
+
+## Colours and type (`signs.gd`)
+
+| Use | Value |
+| --- | --- |
+| Sign green, pressed, unavailable | `0f5640`, `0a3e2e`, `24362f` |
+| Lettering | `f4ebd2` |
+| Action yellow | `f4b834`, with `17140f` lettering |
+| Title stripe | `cc5c29`, `e28a35`, `f4b834` |
+
+Titles are Barlow Condensed Black Italic, signs are Barlow SemiBold, longer text is Barlow Medium, and numbers are Barlow Condensed Bold.
+
+## Movement
+
+- Changing screen moves the camera and lifts the signs in.
+- Starting a chase drops the signs, cuts to a low shot as the suspect flies past, then swings behind the police car. It is one continuous road, with no loading screen.

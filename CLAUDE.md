@@ -10,7 +10,7 @@ A police chase game for phones (iOS and Android), built in Godot 4.7.2. The play
 
 ## The game: `highway-chase/`
 
-Main scene `main.tscn`, which is only a root node; everything is built in code. Double-click `Play Highway Chase.bat` to play. Renderer: Compatibility (OpenGL), chosen for phones.
+The game starts in `menu/menu.tscn`. The chase alone is `main.tscn`. Both are only a root node; everything is built in code. Double-click `Play Highway Chase.bat` to play. Renderer: Compatibility (OpenGL), chosen for phones.
 
 - `highway.gd`: endless road. Everything uses road coordinates: `s` metres along, `x` metres right of our middle lane, `h` height. `at()` and `frame()` convert them to world space. Scenery is built in 48 m chunks. Bends come from `curvature()`. `rebase()` moves the origin back on long drives, so never store world positions without shifting them.
 - `main.gd`: driving, suspect, traffic, collisions, camera, sound, and the `LOOKS` table, which holds every colour, fog, light and grading value for the three looks.
@@ -18,9 +18,13 @@ Main scene `main.tscn`, which is only a root node; everything is built in code. 
 - Portrait and one thumb: the base size is 720x1280 and taller phones add height, so place things from the edges. `hud.gd` draws everything along the top, and `pause_box()` marks the free top right corner. `thumb.gd` is the floating stick: sideways steers, down brakes, down while turning slides. Keep the bottom quarter of the screen clear for it, and call `thumb.release()` whenever something takes the touch input away.
 - In `_camera()`, `fov` is the width of the view. The vertical `cam.fov` is worked out from it, so all phones see the same lanes.
 - `shaders/`: car paint, sky, and `grade.gdshader` (film grade and the PS1 filter).
+- `menu/menu.gd`: extends `main.gd`, holds the car parked behind the menu, starts a chase and comes back when it ends. It overrides `_drive`, `_suspect`, `_collide`, `_fx`, `_camera` and `_input`, so keep those names in `main.gd`. `hud.visible` is false while parked.
+- `menu/menu_ui.gd` draws the screens with the kit in `menu/signs.gd`. Read `menu/DESIGN.md` before changing how they look.
+- `menu/profile.gd` (`Profile`): saved progress, and the list of cars, officers and power-ups with their prices. Ask it `Profile.has("pit")`.
+- `tools/officers.py` and `tools/skins.py` make the officers and car skins. `skins.py` rewrites parts of `cars.py`, so rerun it after changing the police car there, then run `tools/thumbs.gd` for the menu pictures.
 - `tools/*.py`: generate every model, texture and sound from scratch. Edit these and rerun them, do not paint over their output. `cars.py` needs `pip install bpy numpy pillow`, and is run as `python cars.py police ../models`.
 
-Test: `& $godot --path highway-chase --headless --fixed-fps 60 res://test/drive.tscn` presses real keys, then lets an autopilot drive for 400 s. It ends with `FAILS: 0`. User arguments after `--`: `demo` (autopilot), `look=0..2`, `retro`, `clean`, `shots=5,10` (saves screenshots to `user://`, needs `--fixed-fps`).
+Test: `& $godot --path highway-chase --headless --fixed-fps 60 res://test/drive.tscn` presses real keys, then lets an autopilot drive for 400 s. It ends with `FAILS: 0`. `res://test/menu.tscn` does the same for the menu, on a throwaway save. Both take `-- pics` for screenshots when there is a window. User arguments after `--`: `demo` (autopilot, skips the menu), `look=0..2`, `retro`, `clean`, `shots=5,10` (saves screenshots to `user://`, needs `--fixed-fps`).
 
 ## Direction set by the owner
 
