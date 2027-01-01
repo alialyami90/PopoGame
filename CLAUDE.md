@@ -37,7 +37,7 @@ The engine and addon are inside `Godot_v4.7.2-stable_win64/`, which Git ignores,
 
 ## Git and parallel work
 
-The top folder is a local Git repository with `main` as its branch. It has no remote: do not create a GitHub repository or push anywhere until the owner asks.
+The top folder is a Git repository with `main` as its branch. Its remote `origin` is https://github.com/alialyami90/PopoGame, which is **public** for now: anything pushed can be seen and copied by anyone, so never commit keys, real email addresses or private notes. The owner will make it private later; do not change its visibility yourself. Commits use the GitHub no-reply address already set on this PC.
 
 Several threads may work on this PC at once, so each one that changes files uses its own branch in its own worktree. Two threads editing the main folder directly would overwrite each other and mix their commits.
 
@@ -49,7 +49,7 @@ git worktree remove .claude/worktrees/<topic>                # finish, after mer
 
 - Run `--headless --import` once in a new worktree, because the `.godot/` cache is not shared.
 - Commit Godot's `*.import` and `*.uid` files with the files they belong to.
-- To deliver, commit on your branch, merge `main` into it, and check that the game still runs. Then run `git merge --ff-only <topic>` in the main folder. Stop and ask if the main folder has uncommitted changes that are not yours.
+- To deliver, commit on your branch, merge `main` into it, and check that the game still runs. Then run `git merge --ff-only <topic>` and `git push origin main` in the main folder. Run `git pull --ff-only` there first, because cloud threads may have added work on GitHub. Stop and ask if the main folder has uncommitted changes that are not yours.
 - Stage files by name instead of `git add -A` in the main folder, where another thread may have unfinished files.
 - Scenes (`.tscn`) and `project.godot` merge badly. Give each thread its own scenes and scripts, and let only one thread at a time change a shared scene or the project settings.
 
