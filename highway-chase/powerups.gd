@@ -5,7 +5,7 @@ class_name Powerups extends Node3D
 
 const KIT := {  # wait = seconds before it can be used again, harm = share of the suspect's car it takes off per hit
 	pit = {label = "PIT", wait = 16.0, harm = 0.30, lasts = 9.0},
-	backup = {label = "BACKUP", wait = 30.0, harm = 0.09, hits = 3, lasts = 18.0},
+	backup = {label = "BACKUP", wait = 30.0, harm = 0.09, hits = 3, lasts = 24.0},
 	helicopter = {label = "AIR", wait = 30.0, harm = 0.08, hits = 3, lasts = 20.0},
 	spikes = {label = "SPIKES", wait = 25.0, harm = 0.20, ahead = 150.0}}
 const KEYS := {KEY_1: "pit", KEY_2: "backup", KEY_3: "helicopter", KEY_4: "spikes"}
@@ -141,14 +141,15 @@ func _unit(dt: float):
 	if st.phase != "leave" and (g.busted or st.all > KIT.backup.lasts): st.phase = "leave"; st.t = 0.0
 	match st.phase:
 		"come":
-			goal = sus.v + clampf(gap * 0.45, -8, 20)
+			goal = sus.v + clampf(gap * 0.7 + 2.5 * signf(gap), -8, 20)
 			if gap > 14:
 				if fmod(st.all, 0.4) < dt: u.lane = g._pick_lane(u, sus.lane, 45)
 				if me.s > u.s - 4 and me.s - u.s < 26 and absf(Highway.LANES[u.lane] - me.x) < 2.4: u.lane = 0 if me.x > 0 else 2   # go round the player
 				tx = Highway.LANES[u.lane]; st.side = -1.0 if sus.x > 0 else 1.0
 			else:
+				if sus.x * st.side > 4.6: st.side = -st.side     # no room between the suspect and the barrier
 				tx = sus.x + st.side * 2.8
-				if absf(gap) < 1.2 and absf(u.x - tx) < 0.7 and spin_t <= 0: st.phase = "slam"; st.t = 0.0
+				if absf(gap) < 1.8 and absf(u.x - tx) < 0.9 and spin_t <= 0: st.phase = "slam"; st.t = 0.0
 			if not g._free(u, u.lane, 12, 0) and gap > 14: goal = minf(goal, 30)
 		"slam":
 			goal = sus.v + clampf(gap * 3, -8, 8); tx = sus.x; quick = 5.5
@@ -306,6 +307,7 @@ class Buttons extends Control:
 			elif id == "pit" and p.armed > 0: draw_arc(Vector2.ZERO, R - 3, -PI / 2, -PI / 2 + TAU * p.armed / p.KIT.pit.lasts, 48, Color(0.10, 0.08, 0.06), 4.0, true)
 			if ok or busy: _icon(id, ink)
 			else: _text("%d" % ceili(p.cool[id]), Vector2(0, 7), 36, Color(CREAM, 0.85))
+			if not OS.has_feature("mobile"): draw_string(bold, Vector2(R + 2 if left else -R - 24, 9), str(p.KIT.keys().find(id) + 1), HORIZONTAL_ALIGNMENT_CENTER, 20, 26, Color(CREAM, 0.75))   # its key on a PC
 			_text(p.KIT[id].label, Vector2(0, 30), 19, ink if busy or ok else Color(CREAM, 0.7))
 		draw_set_transform(Vector2.ZERO)
 	func _text(t: String, at_p: Vector2, s: int, c: Color): draw_string(bold, at_p + Vector2(-R, 0), t, HORIZONTAL_ALIGNMENT_CENTER, R * 2, s, c)

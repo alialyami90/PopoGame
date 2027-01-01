@@ -39,7 +39,7 @@ func _ready():
 	print("FAILS: %d" % fails); get_tree().quit(fails)
 
 func _pit(P: Powerups):
-	fresh(24); var steering: int = g.steer_id; await tap("pit"); ok("pit: tap arms it", P.armed > 0, P.armed); ok("pit: tap does not steer", g.steer_id == steering)
+	fresh(24); await tap("pit"); ok("pit: tap arms it", P.armed > 0, P.armed); ok("pit: tap does not steer", not g.thumb.held())
 	await until(func(): return g.sus.s - g.me.s < 11, 8); await pic("pit", "armed")
 	ok("pit: contact spins the suspect", await until(func(): return P.spin_t > 0, 10), g.damage); ok("pit: slow motion starts", await until(func(): return Engine.time_scale < 1, 0.2))
 	var turned := 0.0; var close := 99.0; var n := 0

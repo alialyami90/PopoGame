@@ -13,7 +13,7 @@ var look := 0; var retro := false; var clean := false; var demo := false
 var time := 0.0; var damage := 0.0; var busted := false; var bust_t := 0.0; var msg := ""; var msg_t := 0.0; var hit_cd := 0.0
 var input_steer := 0.0; var phi := 0.0; var sliding := false; var braking := false
 var cam_x := 0.0; var cam_yaw := 0.0; var cam_back := 8.0; var shake := 0.0; var fov := 47.0
-var touched := false; var steer_id := -1; var brake_id := -1; var steer_from := Vector2.ZERO; var steer_now := Vector2.ZERO
+var thumb := Thumb.new()
 const GONE := Transform3D(Basis(Vector3.RIGHT * 0.001, Vector3.UP * 0.001, Vector3.BACK * 0.001), Vector3(0, -50, 0))
 var puffs: MultiMesh; var puff := []; var puff_i := 0; var puff_t := 0.0; var sparks: CPUParticles3D; var skids: MultiMesh; var skid_i := 0; var caps := []
 var snd := {}; var rng := RandomNumberGenerator.new(); var shots := []; var hud: Control; var power := Powerups.new()
@@ -35,7 +35,7 @@ func _ready():
 		add_child(c); traffic.append(c); _respawn(c, me.s + 40 + i * 42 if i < 8 else me.s + 60 + (i - 8) * 75)
 	_effects(); _sounds(); road.fill(me.s); set_look(look); _say("CATCH THE SUSPECT", 3.0)
 	var layer := CanvasLayer.new(); layer.layer = 0; add_child(layer); var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.material = grade; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; layer.add_child(r)
-	var l2 := CanvasLayer.new(); l2.layer = 1; add_child(l2); hud = load("res://hud.gd").new(); hud.g = self; hud.set_anchors_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; l2.add_child(hud)
+	var l2 := CanvasLayer.new(); l2.layer = 1; add_child(l2); hud = load("res://hud.gd").new(); hud.g = self; hud.set_anchors_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; l2.add_child(hud); l2.add_child(thumb)
 	add_child(power); power.setup(self)
 	_camera(1.0)
 
@@ -116,17 +116,10 @@ func _input(e: InputEvent):
 		elif e.physical_keycode == KEY_P: retro = not retro; set_look(look)
 		elif e.physical_keycode == KEY_H: clean = not clean
 	elif e is InputEventScreenTouch:
-		var W := hud.size.x
 		if e.pressed and power.hit(e.position): return
-		if e.pressed:
-			if e.position.x > W - 300 and e.position.y < 54: set_look(look + 1)
-			elif e.position.x > W - 300 and e.position.y < 100: retro = not retro; set_look(look)
-			elif e.position.x < W * 0.55: touched = true; steer_id = e.index; steer_from = e.position; steer_now = e.position
-			else: touched = true; brake_id = e.index
-		else:
-			if e.index == steer_id: steer_id = -1
-			if e.index == brake_id: brake_id = -1
-	elif e is InputEventScreenDrag and e.index == steer_id: steer_now = e.position
+		if e.pressed and hud.tap(e.position): return
+		thumb.press(e)
+	elif e is InputEventScreenDrag: thumb.drag(e)
 func _key(a: int, b: int) -> bool: return Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b)
 
 func _free(c: Car, l: int, ahead: float, behind: float) -> bool:
@@ -170,10 +163,10 @@ func _drive(dt: float):
 		want = clampf((tx - me.x) * 0.16 - phi * 3.2, -1, 1); hand = fmod(time, 9.0) > 7.9 and fmod(time, 9.0) < 8.5 
 		for o in traffic: if o.dir > 0 and absf(o.x - me.x) < 1.9 and o.s - me.s > 0 and o.s - me.s < 20: brake = true
 	else:
-		want = float(_key(KEY_RIGHT, KEY_D)) - float(_key(KEY_LEFT, KEY_A)); brake = _key(KEY_DOWN, KEY_S) or brake_id >= 0; hand = Input.is_physical_key_pressed(KEY_SPACE)
-		if steer_id >= 0: want = clampf((steer_now.x - steer_from.x) / 70.0, -1, 1)
+		want = float(_key(KEY_RIGHT, KEY_D)) - float(_key(KEY_LEFT, KEY_A)); brake = _key(KEY_DOWN, KEY_S) or thumb.brake; hand = Input.is_physical_key_pressed(KEY_SPACE) or thumb.slide
+		if thumb.held(): want = thumb.steer
 		var js := Input.get_joy_axis(0, JOY_AXIS_LEFT_X); if absf(js) > 0.15: want = js
-	input_steer = move_toward(input_steer, want, dt * (4.2 if absf(want) > absf(input_steer) else 6.0)); me.steer = input_steer; braking = brake
+	input_steer = move_toward(input_steer, want, dt * (9.0 if thumb.held() else 4.2 if absf(want) > absf(input_steer) else 6.0)); me.steer = input_steer; braking = brake
 	var top := 55.0; var acc: float = 9.5 * (1.0 - pow(me.v / top, 2)) if not brake else -15.0
 	if hand: acc = -5.0
 	if busted: acc = clampf((min(sus.s - 13 - me.s, 60) * 0.5 + sus.v - me.v) * 2, -12, 6)

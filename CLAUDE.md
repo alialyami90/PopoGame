@@ -14,11 +14,14 @@ Main scene `main.tscn`, which is only a root node; everything is built in code. 
 
 - `highway.gd`: endless road. Everything uses road coordinates: `s` metres along, `x` metres right of our middle lane, `h` height. `at()` and `frame()` convert them to world space. Scenery is built in 48 m chunks. Bends come from `curvature()`. `rebase()` moves the origin back on long drives, so never store world positions without shifting them.
 - `main.gd`: driving, suspect, traffic, collisions, camera, sound, and the `LOOKS` table, which holds every colour, fog, light and grading value for the three looks.
-- `car.gd`: loads one vehicle, its wheels, lights and suspension. `hud.gd`: on-screen display.
+- `powerups.gd`: PIT, backup car, helicopter and spikes, with their buttons. `KIT` at the top holds waiting times and damage, `unlocked(id)` decides which ones the player has. `main.gd` only calls into it.
+- `car.gd`: loads one vehicle, its wheels, lights and suspension.
+- Portrait and one thumb: the base size is 720x1280 and taller phones add height, so place things from the edges. `hud.gd` draws everything along the top, and `pause_box()` marks the free top right corner. `thumb.gd` is the floating stick: sideways steers, down brakes, down while turning slides. Keep the bottom quarter of the screen clear for it, and call `thumb.release()` whenever something takes the touch input away.
+- In `_camera()`, `fov` is the width of the view. The vertical `cam.fov` is worked out from it, so all phones see the same lanes.
 - `shaders/`: car paint, sky, and `grade.gdshader` (film grade and the PS1 filter).
-- `tools/*.py`: generate every model, texture and sound from scratch. Edit these and rerun them, do not paint over their output. `cars.py` needs `pip install bpy numpy pillow`, and is run as `python cars.py police ../models`.
+- `tools/*.py`: generate every model, texture and sound from scratch. Edit these and rerun them, do not paint over their output. `cars.py` needs `pip install bpy numpy pillow`, and is run as `python cars.py police ../models`. `helicopter.py` works the same way: `python helicopter.py ../models`.
 
-Test: `& $godot --path highway-chase --headless --fixed-fps 60 res://test/drive.tscn` presses real keys, then lets an autopilot drive for 400 s. It ends with `FAILS: 0`. User arguments after `--`: `demo` (autopilot), `look=0..2`, `retro`, `clean`, `shots=5,10` (saves screenshots to `user://`, needs `--fixed-fps`).
+Test: `& $godot --path highway-chase --headless --fixed-fps 60 res://test/drive.tscn` presses real keys, then lets an autopilot drive for 400 s. It ends with `FAILS: 0`. `res://test/powers.tscn` does the same for the power-ups (`-- only=pit,long` runs parts, `-- pics=pit` saves screenshots). User arguments after `--`: `demo` (autopilot), `look=0..2`, `retro`, `clean`, `shots=5,10` (saves screenshots to `user://`, needs `--fixed-fps`).
 
 ## Direction set by the owner
 
