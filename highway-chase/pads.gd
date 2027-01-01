@@ -12,7 +12,7 @@ func _ready(): set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_f
 func low() -> float:  # clear of the phone's own gesture bar
 	var b := 48.0
 	if OS.has_feature("mobile"): b = maxf(b, (get_window().size.y - DisplayServer.get_display_safe_area().end.y) * size.y / maxf(1, get_window().size.y) + 24)
-	return b
+	return minf(b, size.y * (1.0 - TOP) - TALL)   # never up out of their own area, whatever the phone reports
 func box(id: String) -> Rect2: return Rect2({left = SIDE, right = SIDE + WIDE + GAP, slide = size.x - SIDE - WIDE}[id], size.y - low() - TALL, WIDE, TALL)
 func at(p: Vector2) -> String:
 	if p.y < size.y * TOP: return ""
