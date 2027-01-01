@@ -10,29 +10,33 @@ A police chase game for phones (iOS and Android), built in Godot 4.7.2. The play
 
 ## The game: `highway-chase/`
 
-Main scene `main.tscn`, which is only a root node; everything is built in code. Double-click `Play Highway Chase.bat` to play. Renderer: Compatibility (OpenGL), chosen for phones.
+The game starts in `menu/menu.tscn`. The chase alone is `main.tscn`. Both are only a root node; everything is built in code. Double-click `Play Highway Chase.bat` to play. Renderer: Compatibility (OpenGL), chosen for phones.
 
 - `highway.gd`: endless road. Everything uses road coordinates: `s` metres along, `x` metres right of our middle lane, `h` height. `at()` and `frame()` convert them to world space. Scenery is built in 48 m chunks. Bends come from `curvature()`. `rebase()` moves the origin back on long drives, so never store world positions without shifting them.
 - `main.gd`: driving, suspect, traffic, collisions and camera.
 - `contact.gd` (`Contact`): how cars touch each other and the barriers. Each car is a turned box of its model's true size (`BOX` in `car.gd`, so measure again if a model changes). `_collide()` in `main.gd` passes on the blow, then `part()` separates cars until nothing overlaps. Turn a knocked car through `twist`, never by setting its angle at once, or the boxes sink into each other.
 - `gfx.gd`: everything about the picture that is not a model: the `LOOKS` table (every colour, fog, light and grading value for the two looks, golden hour and night; the owner does not want a day look), sky, bloom, lamps, particles, skid marks, and the automatic quality steps for slow phones (`_pace()`).
 - `sound.gd` (`CarAudio`): all sound. It works from the cars' movement: a five-speed gearbox sets the engine speed, and the recordings nearest to that speed are blended. Tyres follow the tail angle and cornering force; `SLIP` and `LAT` set when they squeal. `main.gd` only calls `update()` and `bang()`, and sets `scraping`. `snd` holds the players by file name.
-- `powerups.gd`: PIT, backup car, helicopter and spikes, with their buttons. While `power.slide` runs, the suspect is `loose`: collisions neither steer it nor hold it off the barriers. `KIT` at the top holds waiting times and damage, `unlocked(id)` decides which ones the player has. `main.gd` only calls into it. After a PIT, `slide.gd` moves the suspect's car with real tyre forces; its barriers and `done` are in there too.
+- `powerups.gd`: PIT, backup car, helicopter and spikes, with their buttons. While `power.slide` runs, the suspect is `loose`: collisions neither steer it nor hold it off the barriers. `KIT` at the top holds waiting times and damage, only the ones the player has unlocked in the menu (`Profile.has(id)`) get a button. `main.gd` only calls into it. After a PIT, `slide.gd` moves the suspect's car with real tyre forces; its barriers and `done` are in there too.
 - `car.gd`: loads one vehicle, its wheels, lights and suspension.
 - Portrait and one thumb: the base size is 720x1280 and taller phones add height, so place things from the edges. `hud.gd` draws everything along the top, and `pause_box()` marks the free top right corner. `thumb.gd` is the floating stick: sideways steers, down brakes, down while turning slides. Keep the bottom quarter of the screen clear for it, and call `thumb.release()` whenever something takes the touch input away.
 - In `_camera()`, `fov` is the width of the view. The vertical `cam.fov` is worked out from it, so all phones see the same lanes.
 - `shaders/`: `road` (wet tarmac, lamp pools and reflections), `world` (walls, ground, buildings), `foliage`, `car` (paint that reflects passing buildings and lamps), `sky`, `puff` and `streak` (smoke and sparks), `beam`, and `grade` (the single finishing pass: speed blur, sun rays, flare, film grade, PS1 filter). `street.gdshaderinc` is street-lamp light shared by roadside shaders. Do not use `TIME` in `sky`: it would rebuild the reflections every frame.
 - Sun shadows reach 320 m, because the low sun at golden hour makes a shorter limit visible. Keep `directional_shadow_pancake_size` large. In this renderer, anything further than that towards the sun loses its shadow. Soft edges need shadow filter quality 4 or more.
+- `menu/menu.gd`: extends `main.gd`, holds the car parked behind the menu, starts a chase and comes back when it ends. It overrides `_drive`, `_suspect`, `_collide`, `_camera` and `_input` in `main.gd` and `_strobe` in `gfx.gd`, so keep those names. `hud.visible` is false while parked.
+- `menu/menu_ui.gd` draws the screens with the kit in `menu/signs.gd`. Read `menu/DESIGN.md` before changing how they look.
+- `menu/profile.gd` (`Profile`): saved progress, and the list of cars and power-ups with their prices. Ask it `Profile.has("pit")`.
+- `tools/skins.py` makes the car skins. It rewrites parts of `cars.py`, so rerun it after changing the police car there, then run `tools/thumbs.gd` for the menu pictures.
 - `tools/*.py`: generate every model and texture from scratch, and every sound from the real recordings in `tools/recordings/`. Only CC0 recordings may be added there, because the repository is public; list each one in its `CREDITS.md`. `sounds.py` needs ffmpeg and `pip install numpy scipy`. Edit these and rerun them, do not paint over their output. `cars.py` needs `pip install bpy numpy pillow`, and is run as `python cars.py police ../models`. `helicopter.py` works the same way: `python helicopter.py ../models`.
 
-Test: `& $godot --path highway-chase --headless --fixed-fps 60 res://test/drive.tscn` presses real keys, then lets an autopilot drive for 400 s. It ends with `FAILS: 0`. `res://test/powers.tscn` does the same for the power-ups (`-- only=pit,long` runs parts, `-- pics=pit` saves screenshots). `res://test/sound_tour.tscn` (without `--fixed-fps`) records a 38 s drive through every car sound to `user://sound_tour.wav`. User arguments after `--`: `demo` (autopilot), `look=0` (golden hour) or `1` (night), `retro`, `clean`, `shots=5,10` (saves screenshots to `user://`, needs `--fixed-fps`).
+Test: `& $godot --path highway-chase --headless --fixed-fps 60 res://test/drive.tscn` presses real keys, then lets an autopilot drive for 400 s. It ends with `FAILS: 0`. `res://test/powers.tscn` does the same for the power-ups (`-- only=pit,long` runs parts, `-- pics=pit` saves screenshots). `res://test/sound_tour.tscn` (without `--fixed-fps`) records a 38 s drive through every car sound to `user://sound_tour.wav`. `res://test/menu.tscn` taps through the whole menu on a throwaway save. `drive` and `menu` take `-- pics` for screenshots when there is a window. User arguments after `--`: `demo` (autopilot, skips the menu), `everything` (all cars and power-ups unlocked, on a save of its own), `look=0` (golden hour) or `1` (night), `retro`, `clean`, `shots=5,10` (saves screenshots to `user://`, needs `--fixed-fps`).
 
 ## Direction set by the owner
 
 - First build: an endless highway that bends gently left and right, with no sharp turns. Keep it simple.
 - Settling the graphics and look comes first. Further gameplay is decided after that.
 - Look: semi-real, with hints of Driver (PlayStation 1) in the colour palette, aesthetic and driving feel.
-- Graphics are original. Do not use Kenney's Car Kit: it was already tried and rejected.
+- No police officer or other characters: the owner wants only cars shown. Graphics are original. Do not use Kenney's Car Kit: it was already tried and rejected.
 
 ## Layout
 

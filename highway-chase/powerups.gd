@@ -23,7 +23,7 @@ var strip: MultiMeshInstance3D; var strip_car: Car; var strip_st := {}
 var flat := false; var flat_t := 0.0; var was_busted := false
 var loop: AudioStreamPlayer; var shots := {}
 
-static func unlocked(_id: String) -> bool: return true  # how power-ups are earned is not decided; the menu's Profile.has(id) goes here
+static func unlocked(id: String) -> bool: return Profile.has(id)   # bought in the menu
 
 func setup(game):
 	g = game
