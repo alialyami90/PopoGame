@@ -16,15 +16,17 @@ func pic(n: String):
 func _ready():
 	if DisplayServer.get_name() == "headless": get_window().size = Vector2i(720, 1280)
 	pics = "pics" in OS.get_cmdline_user_args(); if pics: RenderingServer.render_loop_enabled = false
+	Settings.path = "user://none.cfg"; Settings.open()   # the default settings, whatever this PC has saved; "-- assisted" tests the other steering
 	g = load("res://main.tscn").instantiate(); add_child(g); await pic("start")
 	for c in g.traffic: c.s += 5000 # clear road for handling checks
 	g.sus.s += 120
 	await wait(2); var x0: float = g.me.x; key(KEY_RIGHT, true); await wait(0.5); key(KEY_RIGHT, false); await wait(0.4); ok("right key moves right", g.me.x > x0 + 0.8, g.me.x - x0)
-	x0 = g.me.x; key(KEY_LEFT, true); await wait(0.5); key(KEY_LEFT, false); await wait(0.4); ok("left key moves left", g.me.x < x0 - 0.8, g.me.x - x0)
+	g.me.x = 0; g.me.yaw = 0; g.phi = 0; x0 = g.me.x; key(KEY_LEFT, true); await wait(0.5); key(KEY_LEFT, false); await wait(0.4); ok("left key moves left", g.me.x < x0 - 0.8, g.me.x - x0)
 	var v0: float = g.me.v; key(KEY_DOWN, true); await wait(0.8); ok("brake slows", g.me.v < v0 - 6, g.me.v - v0); key(KEY_DOWN, false); await wait(4)
+	g.me.x = 2; g.me.yaw = 0; g.phi = 0   # the free car doesn't come back to the lane by itself
 	key(KEY_LEFT, true); await wait(0.25); key(KEY_SPACE, true); var big := 0.0; var t0: float = g.time
 	while g.time < t0 + 0.55: await get_tree().process_frame; big = max(big, absf(g.me.yaw - g.phi))
-	ok("handbrake slides the tail", big > 0.15, big); await pic("slide"); key(KEY_SPACE, false); key(KEY_LEFT, false); await wait(2); ok("slide recovers", absf(g.me.yaw) < 0.12, g.me.yaw)
+	ok("handbrake slides the tail", big > 0.15, big); await pic("slide"); key(KEY_SPACE, false); key(KEY_LEFT, false); await wait(2); ok("slide recovers", absf(g.me.yaw - g.phi) < 0.05, g.me.yaw - g.phi); g.me.yaw = 0; g.phi = 0
 	# one thumb does everything: same finger, one press
 	var b: Vector2 = g.hud.size; var c := Vector2(b.x * 0.6, b.y * 0.86); g.me.x = 0
 	touch(c, true); drag(c + Vector2(50, 0)); x0 = g.me.x; await wait(0.5); ok("thumb steers right, gently", g.me.x > x0 + 0.3 and g.input_steer > 0.1 and g.input_steer < 0.6 and not g.braking, [g.me.x - x0, g.input_steer]); await pic("thumb_steer")

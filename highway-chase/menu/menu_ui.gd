@@ -6,7 +6,7 @@ const GUTTER := 28.0
 const TOUCH := 100.0
 var game; var u := 1.0; var left := 0.0; var wide := 720.0
 var stage := Control.new(); var head := Control.new(); var purse := Control.new(); var veil := ColorRect.new(); var pause_button: Button; var shade_top := TextureRect.new(); var shade_low := TextureRect.new()
-var pick := ""; var coins_shown := 0.0; var paused := false; var leaving := false; var rise := 0.0; var fell := false; var thumbs := {}; var drag_from := 0.0
+var pick := ""; var coins_shown := 0.0; var paused := false; var setting := false; var leaving := false; var rise := 0.0; var fell := false; var thumbs := {}; var drag_from := 0.0
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS; set_anchors_and_offsets_preset(PRESET_FULL_RECT); get_tree().quit_on_go_back = false
@@ -57,8 +57,10 @@ func _action(r: Rect2, label: String, press: Callable, on := true, coin := false
 		if coin and on: b.draw_arc(Vector2(x + z * 0.40, q.size.y / 2), z * 0.42, 0, TAU, 32, Signs.INK, 2.5 * u, true)
 		Signs.text(b, Vector2(x + (z * 1.05 if coin else 0.0), q.size.y / 2 + z * 0.35), label, z, c), press)
 	b.disabled = not on; return b
-func _back_button(r: Rect2) -> Button:
-	return _button(stage, r, "Back", func(b: Button): Signs.board(b, Rect2(Vector2.ZERO, b.size), Signs.GREEN_DOWN if b.get_draw_mode() == BaseButton.DRAW_PRESSED else Signs.GREEN, Signs.CREAM, u); Signs.arrow(b, b.size / 2, 30 * u, Signs.CREAM, true), back)
+func _small(r: Rect2, spoken: String, icon: Callable, press: Callable) -> Button:  # a square green sign with a picture
+	return _button(stage, r, spoken, func(b: Button): Signs.board(b, Rect2(Vector2.ZERO, b.size), Signs.GREEN_DOWN if b.get_draw_mode() == BaseButton.DRAW_PRESSED else Signs.GREEN, Signs.CREAM, u); icon.call(b), press)
+func _back_button(r: Rect2) -> Button: return _small(r, "Back", func(b: Button): Signs.arrow(b, b.size / 2, 30 * u, Signs.CREAM, true), back)
+func _settings_button(y: float, h: float): _small(Rect2(left, y, 132 * u, h), "Settings", func(b: Button): Signs.gear(b, b.size / 2, 34 * u, Signs.CREAM), open_settings)
 func _thumb(n: String) -> Texture2D:
 	if not thumbs.has(n): thumbs[n] = load("res://menu/thumbs/%s.png" % n)
 	return thumbs[n]
@@ -70,7 +72,7 @@ static func commas(n: int) -> String:
 
 # ---------------------------------------------------------------- screens
 func go(n: String):
-	pick = {home = "", car = Profile.car, powerups = "pit"}[n]; game.show_screen(n)
+	pick = {home = "", car = Profile.car, powerups = "pit", settings = ""}[n]; setting = n == "settings"; game.show_screen(n)
 	if n == "home": game.wear(Profile.car); Profile.last = {}
 	build(); _slide_in()
 func _slide_in():
@@ -80,7 +82,8 @@ func build():
 	head.queue_redraw(); purse.queue_redraw(); purse.visible = game.mode == game.PARKED
 	shade_top.visible = game.mode == game.PARKED or paused; shade_low.visible = shade_top.visible; head.visible = shade_top.visible
 	if leaving: return
-	if paused: _build_pause()
+	if setting: _build_settings()
+	elif paused: _build_pause()
 	elif game.mode == game.PARKED:
 		match game.screen:
 			"home": _build_home()
@@ -115,7 +118,8 @@ func _build_home():
 			var mid := b.size.y / 2; Signs.text(b, Vector2(24 * u, mid + 17 * u), r[0], 49 * u, Signs.CREAM); var x := b.size.x - 28 * u; Signs.arrow(b, Vector2(x - 12 * u, mid), 17 * u, Signs.CREAM); x -= 48 * u
 			Signs.text(b, Vector2(x - 380 * u, mid + 11 * u), r[1], 33 * u, Color(Signs.CREAM, 0.88), Signs.text_font, HORIZONTAL_ALIGNMENT_RIGHT, 380 * u)
 			if news: b.draw_circle(Vector2(24 * u + Signs.width(r[0], 49 * u) + 20 * u, mid - 12 * u), 8 * u, Signs.YELLOW, true, -1, true), go.bind(r[2]))
-	_action(Rect2(left, y, wide, h), "Start chase" if Profile.last.is_empty() else "Next chase", start).grab_focus(true)
+	_settings_button(y, h)
+	_action(Rect2(left + 148 * u, y, wide - 148 * u, h), "Start chase" if Profile.last.is_empty() else "Next chase", start).grab_focus(true)
 
 func _state(e: Dictionary) -> String: return "soon" if e.has("soon") else "owned" if Profile.has(e.id) else "locked"
 func _build_car():
@@ -157,18 +161,46 @@ func _build_powerups():
 
 func _build_pause():
 	var h := 138 * u; var y := size.y - _bottom() - h
-	_action(Rect2(left, y, wide, h), "Keep chasing", resume).grab_focus(true)
+	_settings_button(y, h)
+	_action(Rect2(left + 148 * u, y, wide - 148 * u, h), "Keep chasing", resume).grab_focus(true)
 	_button(stage, Rect2(left, y - 20 * u - h, wide, h), "Give up this chase, no coins for it", func(b: Button):
 		Signs.board(b, Rect2(Vector2.ZERO, b.size), Signs.GREEN_DOWN if b.get_draw_mode() == BaseButton.DRAW_PRESSED else Signs.GREEN, Signs.CREAM, u); var mid := b.size.y / 2
 		Signs.text(b, Vector2(36 * u, mid + 16 * u), "Give up", 46 * u, Signs.CREAM); Signs.text(b, Vector2(36 * u, mid + 11 * u), "Pays no coins", 31 * u, Color(Signs.CREAM, 0.88), Signs.text_font, HORIZONTAL_ALIGNMENT_RIGHT, b.size.x - 72 * u), give_up)
 
+func _volumes() -> Array: return [["Music", "music"], ["Sound", "sound"]].filter(func(v): return Settings.has_bus(v[0]))
+func _settings_height() -> float: return 226.0 + 104.0 * (1 + _volumes().size()) + 14.0
+func _build_settings():
+	var h := 122 * u; var y := size.y - _bottom() - h; var ph := _settings_height() * u; var py := y - 20 * u - ph; var m := 32 * u; var steps := _volumes(); steps.push_front(["Sensitivity", "sensitivity"])
+	_board(Rect2(left, py, wide, ph), func(c: Control):
+		Signs.board(c, Rect2(Vector2.ZERO, c.size), Signs.GREEN, Signs.CREAM, u); Signs.text(c, Vector2(m, 76 * u), "Steering", 42 * u, Signs.CREAM)
+		c.draw_multiline_string(Signs.text_font, Vector2(m, 158 * u), "The car keeps to the road by itself. You only change lanes." if Settings.assisted else "The car goes where you point it. Steer through every bend.", HORIZONTAL_ALIGNMENT_LEFT, c.size.x - m * 2, int(28 * u), 2, Color(Signs.CREAM, 0.92))
+		for k in steps.size():
+			var top := (226 + 104 * k) * u; c.draw_rect(Rect2(30 * u, top - u, c.size.x - 60 * u, 2 * u), Color(Signs.CREAM, 0.28)); Signs.text(c, Vector2(m, top + 67 * u), steps[k][0], 42 * u, Signs.CREAM)
+			for q in Settings.STEPS: Signs.plate(c, Rect2(c.size.x - (232 - q * 24) * u, top + 34 * u, 16 * u, 36 * u), Signs.YELLOW if q < Settings.get_level(steps[k][1]) else Signs.GREEN_DOWN, 4 * u))
+	var sw := 186 * u
+	for k in 2:
+		var on := (k == 1) == Settings.assisted; var label: String = ["Free", "Assisted"][k]
+		_button(stage, Rect2(left + wide - 20 * u - sw * (2 - k), py + 14 * u, sw, TOUCH * u), label + " steering" + (", in use" if on else ""), func(b: Button):
+			Signs.plate(b, Rect2(Vector2.ZERO, b.size).grow_individual(-4 * u, -12 * u, -4 * u, -12 * u), Signs.CREAM if on else Signs.GREEN_DOWN, 14 * u)
+			Signs.text(b, Vector2(0, b.size.y / 2 + 12 * u), label, 35 * u, Signs.INK if on else Signs.CREAM, null, HORIZONTAL_ALIGNMENT_CENTER, b.size.x), _set_steering.bind(k == 1))
+	for k in steps.size():
+		for d in [-1, 1]:
+			var id: String = steps[k][1]; var can: bool = Settings.get_level(id) + d == clampi(Settings.get_level(id) + d, 1 if id == "sensitivity" else 0, Settings.STEPS)
+			var b := _button(stage, Rect2(left + wide - (340 if d < 0 else 112) * u, py + (228 + 104 * k) * u, 100 * u, TOUCH * u), steps[k][0] + (" up" if d > 0 else " down"), func(b: Button):
+				var c := b.size / 2; var ink := Color(Signs.CREAM, 1.0 if can else 0.35); Signs.plate(b, Rect2(c - Vector2(38, 38) * u, Vector2(76, 76) * u), Signs.GREEN_OFF if b.get_draw_mode() == BaseButton.DRAW_PRESSED else Signs.GREEN_DOWN, 14 * u)
+				b.draw_rect(Rect2(c.x - 16 * u, c.y - 3.5 * u, 32 * u, 7 * u), ink)
+				if d > 0: b.draw_rect(Rect2(c.x - 3.5 * u, c.y - 16 * u, 7 * u, 32 * u), ink), _step.bind(id, d))
+			b.disabled = not can
+	_action(Rect2(left, y, wide, h), "Done", back)
+
 # ---------------------------------------------------------------- top of the screen
 func gap(n: String) -> Vector2:  # the open part of the screen between the heading and the signs, as shares of its height
-	var h := maxf(1, size.y); var low: float = size.y - _bottom() - {home = 138 + 20 + TOUCH * 2 + 28 + 62, car = 122 + 20 + 122 + 186, powerups = 122 + 20 + 196 * 2 + 186}[n] * u
+	var h := maxf(1, size.y); var low: float = size.y - _bottom() - {home = 138 + 20 + TOUCH * 2 + 28 + 62, car = 122 + 20 + 122 + 186, powerups = 122 + 20 + 196 * 2 + 186, settings = 122 + 20 + _settings_height()}[n] * u
 	return Vector2((_top() + 110 * u if n != "home" else _top() + 74 * u + _title_size() * 1.62 + (40 if Profile.last.is_empty() else 134) * u) / h, low / h)
 func _title_size() -> float: return (176.0 if size.y > 1420 * u or Profile.last.is_empty() and size.y > 1260 * u else 132.0) * u
 func _draw_head():
 	var x := left; var y := _top() + 74 * u; var big := _title_size()
+	if setting: Signs.text(head, Vector2(x, _top() + 68 * u), "SETTINGS", 92 * u, Signs.CREAM, Signs.title_font, HORIZONTAL_ALIGNMENT_LEFT, -1, 0.4); return
 	if paused: Signs.text(head, Vector2(x, y + 130 * u), "PAUSED", big, Signs.CREAM, Signs.title_font, HORIZONTAL_ALIGNMENT_LEFT, -1, 0.4); return
 	if game.screen != "home":
 		var n: Array = {car = ["CAR", Profile.CARS], powerups = ["POWER-UPS", Profile.POWERUPS]}[game.screen]
@@ -204,6 +236,11 @@ func _unlock():
 	if not Profile.buy(Profile.find(list, pick)): return
 	if game.screen != "powerups": _use()   # a new car goes straight into use
 	else: game.flash = 1.1; build()
+func open_settings():
+	if paused: setting = true; build(); _slide_in()
+	else: go("settings")
+func _set_steering(assisted: bool): Settings.assisted = assisted; Settings.save(); build()
+func _step(id: String, d: int): Settings.set_level(id, Settings.get_level(id) + d); build()
 func start():
 	if leaving or game.mode != game.PARKED: return
 	leaving = true; for c in stage.get_children(): if c is Button: c.disabled = true
@@ -218,7 +255,8 @@ func resume(): paused = false; get_tree().paused = false; game._in_chase(true); 
 func give_up(): paused = false; game.abandon()
 func back():  # the Android back button, Esc and the back sign
 	if leaving: return
-	if paused: resume()
+	if setting and paused: setting = false; build(); _slide_in()
+	elif paused: resume()
 	elif game.mode == game.CHASE: pause()
 	elif game.mode == game.PARKED and game.screen != "home": go("home")
 	elif game.mode == game.PARKED and OS.has_feature("android"): get_tree().quit()
