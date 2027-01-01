@@ -13,7 +13,7 @@ func pic(n: String):
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("user://shot_t_%s.png" % n)
 	print("draw calls %d, triangles %d" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]); RenderingServer.render_loop_enabled = false
 func _ready():
-	if DisplayServer.get_name() == "headless": get_window().size = Vector2i(1280, 720)
+	if DisplayServer.get_name() == "headless": get_window().size = Vector2i(720, 1280)
 	pics = "pics" in OS.get_cmdline_user_args(); if pics: RenderingServer.render_loop_enabled = false
 	g = load("res://main.tscn").instantiate(); add_child(g); await pic("start")
 	for c in g.traffic: c.s += 5000 # clear road for handling checks

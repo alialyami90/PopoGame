@@ -12,7 +12,7 @@ var police_l: Array[OmniLight3D] = []; var beam := SpotLight3D.new()
 var look := 0; var retro := false; var clean := false; var demo := false
 var time := 0.0; var damage := 0.0; var busted := false; var bust_t := 0.0; var msg := ""; var msg_t := 0.0; var hit_cd := 0.0
 var input_steer := 0.0; var phi := 0.0; var sliding := false; var braking := false
-var cam_x := 0.0; var cam_yaw := 0.0; var cam_back := 6.4; var shake := 0.0; var fov := 62.0
+var cam_x := 0.0; var cam_yaw := 0.0; var cam_back := 8.0; var shake := 0.0; var fov := 47.0
 var touched := false; var steer_id := -1; var brake_id := -1; var steer_from := Vector2.ZERO; var steer_now := Vector2.ZERO
 const GONE := Transform3D(Basis(Vector3.RIGHT * 0.001, Vector3.UP * 0.001, Vector3.BACK * 0.001), Vector3(0, -50, 0))
 var puffs: MultiMesh; var puff := []; var puff_i := 0; var puff_t := 0.0; var sparks: CPUParticles3D; var skids: MultiMesh; var skid_i := 0; var caps := []
@@ -26,7 +26,7 @@ func _ready():
 		elif a == "retro": retro = true
 		elif a.begins_with("look="): look = int(a.trim_prefix("look="))
 		elif a.begins_with("shots="): for q in a.trim_prefix("shots=").split(","): shots.append(float(q))
-	add_child(road); road.setup(); _world()
+	_fit_window(); add_child(road); road.setup(); _world()
 	me = Car.make("police"); me.s = 110; me.x = 0; me.v = 34; add_child(me)
 	sus = Car.make("suspect"); sus.s = 165; sus.x = 3.7; sus.v = 40; sus.lane = 2; add_child(sus)
 	var kinds := ["sedan", "wagon", "pickup", "sedan", "truck", "wagon", "sedan", "pickup", "sedan", "truck", "wagon", "sedan", "sedan", "pickup"]
@@ -37,6 +37,12 @@ func _ready():
 	var layer := CanvasLayer.new(); layer.layer = 0; add_child(layer); var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.material = grade; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; layer.add_child(r)
 	var l2 := CanvasLayer.new(); l2.layer = 1; add_child(l2); hud = load("res://hud.gd").new(); hud.g = self; hud.set_anchors_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; l2.add_child(hud)
 	_camera(1.0)
+
+func _fit_window():  # on a PC, a phone-shaped window as tall as the screen allows; --resolution still wins
+	var w := get_window(); var base := Vector2i(540, 960)
+	if OS.has_feature("mobile") or DisplayServer.get_name() == "headless" or w.size != base or not shots.is_empty(): return
+	var room := DisplayServer.screen_get_usable_rect(w.current_screen); var tall := int(room.size.y * 0.92)
+	w.size = Vector2i(tall * 9 / 16, tall); w.position = room.position + (room.size - w.size) / 2
 
 func _world():
 	sky_mat.shader = load("res://shaders/sky.gdshader"); sky_mat.set_shader_parameter("skyline", load("res://textures/skyline.png")); sky_mat.set_shader_parameter("clouds", load("res://textures/clouds.png"))
@@ -257,9 +263,11 @@ func _fx(dt: float):
 
 func _camera(dt: float):
 	var e := 1 - exp(-7 * dt); cam_x = lerpf(cam_x, me.x, 1 - exp(-9 * dt)); cam_yaw = lerpf(cam_yaw, me.yaw * 0.42, e); shake = max(0.0, shake - dt * 2.6)
-	cam_back = lerpf(cam_back, 6.3 + me.v * 0.012, e); fov = lerpf(fov, 54 + me.v * 0.20, e); cam.fov = fov
+	# portrait: fov is the width of the view, so every phone sees the same lanes and taller ones see more sky and road
+	var shape := get_viewport().get_visible_rect().size.aspect()
+	cam_back = lerpf(cam_back, 7.6 + me.v * 0.016, e); fov = lerpf(fov, 43 + me.v * 0.17, e); cam.fov = rad_to_deg(2 * atan(tan(deg_to_rad(fov) / 2) / clampf(shape, 0.5, 0.8)))
 	var j := Vector3(sin(time * 61), sin(time * 47 + 1), 0) * (shake * 0.07 + me.v * 0.00012)
-	var p := road.at(max(0.0, me.s - cam_back * cos(cam_yaw)), cam_x * 0.97 - sin(cam_yaw) * cam_back, 2.5) + j; var t := road.at(me.s + 9, cam_x * 0.94 + sin(cam_yaw) * 8, 0.85) + j * 0.5
+	var p := road.at(max(0.0, me.s - cam_back * cos(cam_yaw)), cam_x * 0.86 - sin(cam_yaw) * cam_back, 3.7) + j; var t := road.at(me.s + 9, cam_x * 0.84 + sin(cam_yaw) * 8, 0.35) + j * 0.5
 	cam.transform = Transform3D(Basis(), p).looking_at(t, Vector3.UP)
 
 func _vol(n: String, db: float, dt: float): snd[n].volume_db = lerpf(snd[n].volume_db, db, 1 - exp(-14 * dt))
