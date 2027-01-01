@@ -5,7 +5,7 @@ class_name Music extends Node
 ## riff (guitars) and brass (horns and strings). follow() fades the last two with how close you are.
 ## Sound groups: Master <- Music <- Tune, and Master <- Sound <- Game (the car sounds, faded by the menu) and Taps.
 
-const LEVEL := {menu = -3.0, chase = -3.5, win = -2.0, lose = -2.0}   # dB
+const LEVEL := {menu = 0.0, chase = -0.5, win = 1.0, lose = 1.0}   # dB. The music setting starts at 4 of 5, which takes 3 dB off
 const PARTS := ["drive", "riff", "brass"]; const OFF := -60.0
 const TAPS := ["tap", "back", "pick", "equip", "unlock", "start", "pause", "resume", "coin"]
 
@@ -20,7 +20,7 @@ var muffle := AudioEffectLowPassFilter.new(); var fade_out := 1.0; var coin_t :=
 static func groups():
 	for b in [["Music", "Master"], ["Sound", "Master"], ["Tune", "Music"], ["Game", "Sound"], ["Taps", "Sound"]]:
 		if AudioServer.get_bus_index(b[0]) < 0: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b[0]); AudioServer.set_bus_send(AudioServer.bus_count - 1, b[1])
-	if ResourceLoader.exists("res://menu/settings.gd"): load("res://menu/settings.gd").apply()   # the player's volume settings
+	Settings.apply()   # the volumes the player chose
 
 static func me() -> Music:
 	if not is_instance_valid(it): it = Music.new(); it.name = "Music"; it._build(); var tree := Engine.get_main_loop() as SceneTree; tree.process_frame.connect(tree.root.add_child.bind(it), CONNECT_ONE_SHOT)   # not call_deferred: a load that waits would run it too early

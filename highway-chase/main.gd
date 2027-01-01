@@ -11,10 +11,10 @@ var time := 0.0; var damage := 0.0; var busted := false; var bust_t := 0.0; var 
 var input_steer := 0.0; var phi := 0.0; var sliding := false; var braking := false
 var cam_x := 0.0; var cam_yaw := 0.0; var cam_back := 8.0; var shake := 0.0; var fov := 47.0
 var thumb := Thumb.new(); var caps := []
-var audio := CarAudio.new(); var snd := {}; var rng := RandomNumberGenerator.new(); var shots := []; var hud: Control; var power := Powerups.new()
+var audio := CarAudio.new(); var snd := {}; var rng := RandomNumberGenerator.new(); var shots := []; var hud: Control; var power := Powerups.new(); var wheel := Steering.new()
 
 func _ready():
-	rng.seed = 7
+	rng.seed = 7; Settings.open()
 	for a in OS.get_cmdline_user_args():
 		if a == "demo": demo = true
 		elif a == "clean": clean = true
@@ -30,7 +30,7 @@ func _ready():
 		var c := Car.make(kinds[i], Car.PAINTS[(i * 5 + 1) % Car.PAINTS.size()] if kinds[i] != "truck" else ["d8ccb0", "b9c0b4"][i % 2]); c.dir = 1.0 if i < 8 else -1.0
 		add_child(c); traffic.append(c); _respawn(c, me.s + 40 + i * 42 if i < 8 else me.s + 60 + (i - 8) * 75)
 	add_child(gfx); gfx.setup(self, road); _sounds(); road.fill(me.s); set_look(look); _say("CATCH THE SUSPECT", 3.0)
-	var l2 := CanvasLayer.new(); l2.layer = 1; add_child(l2); hud = load("res://hud.gd").new(); hud.g = self; hud.set_anchors_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; l2.add_child(hud); l2.add_child(thumb)
+	var l2 := CanvasLayer.new(); l2.layer = 1; add_child(l2); hud = load("res://hud.gd").new(); hud.g = self; hud.set_anchors_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; l2.add_child(hud); thumb.pads.g = self; l2.add_child(thumb)
 	l2.add_child(report); report.setup(self); add_child(power); power.setup(self); add_child(border); border.setup(self)
 	_camera(1.0)
 
@@ -108,24 +108,21 @@ func _drive(dt: float):
 	if demo:
 		var l := _pick_lane(me, sus.lane, 55); me.lane = l; var tx: float = Highway.LANES[l]
 		if sus.s - me.s < 26 and _free(me, l, 30, 3): tx = sus.x
-		want = clampf((tx - me.x) * 0.16 - phi * 3.2, -1, 1); hand = fmod(time, 9.0) > 7.9 and fmod(time, 9.0) < 8.5 
+		want = Steering.aim(self, tx); hand = fmod(time, 9.0) > 7.9 and fmod(time, 9.0) < 8.5 
 		for o in traffic: if o.dir > 0 and absf(o.x - me.x) < 1.9 and o.s - me.s > 0 and o.s - me.s < 20: brake = true
 	else:
-		want = float(_key(KEY_RIGHT, KEY_D)) - float(_key(KEY_LEFT, KEY_A)); brake = _key(KEY_DOWN, KEY_S) or thumb.brake; hand = Input.is_physical_key_pressed(KEY_SPACE) or thumb.slide
+		want = (float(_key(KEY_RIGHT, KEY_D)) - float(_key(KEY_LEFT, KEY_A))) * (1.0 if Settings.assisted else Steering.KEYS); brake = _key(KEY_DOWN, KEY_S) or thumb.brake; hand = Input.is_physical_key_pressed(KEY_SPACE) or thumb.slide
 		if thumb.held(): want = thumb.steer
 		var js := Input.get_joy_axis(0, JOY_AXIS_LEFT_X); if absf(js) > 0.15: want = js
-	input_steer = move_toward(input_steer, want, dt * (9.0 if thumb.held() else 4.2 if absf(want) > absf(input_steer) else 6.0)); me.steer = input_steer; braking = brake
+	input_steer = move_toward(input_steer, want, dt * (thumb.pace() if thumb.held() else Steering.KEY_PACE if not Settings.assisted else 4.2 if absf(want) > absf(input_steer) else 6.0)); me.steer = input_steer; braking = brake
 	var top := 55.0; var acc: float = 9.5 * (1.0 - pow(me.v / top, 2)) if not brake else -15.0
 	if hand: acc = -5.0
 	if busted: acc = clampf((min(sus.s - 13 - me.s, 60) * 0.5 + sus.v - me.v) * 2, -12, 6)
 	acc = rules.pace(power.pace(acc))
 	me.v = max(0.0, me.v + acc * dt - absf(me.yaw - phi) * 9 * dt)
-	# heading swings first, the heavy car's path follows: that lag is the slide
-	var k := road.curvature(me.s); var out := -k * me.v * 0.22; var auth := clampf(me.v / 12, 0, 1) * (0.62 - 0.0055 * me.v)
-	me.yaw += (input_steer * auth * (2.0 if hand else 1.0) * 1.5 + out - me.yaw * (2.4 if not hand else 0.7)) * dt
-	phi = lerpf(phi, me.yaw, 1 - exp(-(5.2 if not hand else 1.5) * dt)) + out * dt * 0.5
+	wheel.step(self, dt, hand)
 	me.yaw += me.twist * dt; me.twist *= exp(-6.0 * dt)
-	me.yaw = clampf(me.yaw, -0.75, 0.75); me.x += sin(phi) * me.v * dt; me.s += cos(phi) * me.v * dt
+	me.yaw = clampf(me.yaw, -Steering.limit(), Steering.limit()); me.x += sin(phi) * me.v * dt; me.s += cos(phi) * me.v * dt
 	sliding = absf(me.yaw - phi) > 0.055 and me.v > 12 or (brake and me.v > 14)
 	var into := Contact.wall(me); var scrape := into != 0.0
 	if scrape:
@@ -256,7 +253,7 @@ func _fx(dt: float):
 		if c.t > 5: c.n.queue_free(); caps.erase(c)
 
 func _camera(dt: float):
-	var e := 1 - exp(-7 * dt); cam_x = lerpf(cam_x, me.x, 1 - exp(-9 * dt)); cam_yaw = lerpf(cam_yaw, me.yaw * 0.42, e); shake = max(0.0, shake - dt * 2.6)
+	var e := 1 - exp(-7 * dt); cam_x = lerpf(cam_x, me.x, 1 - exp(-9 * dt)); cam_yaw = lerpf(cam_yaw, Steering.view(me, phi), e); shake = max(0.0, shake - dt * 2.6)
 	# portrait: fov is the width of the view, so every phone sees the same lanes and taller ones see more sky and road
 	var shape := get_viewport().get_visible_rect().size.aspect()
 	cam_back = lerpf(cam_back, 7.6 + me.v * 0.016, e); fov = lerpf(fov, 43 + me.v * 0.17, e); cam.fov = rad_to_deg(2 * atan(tan(deg_to_rad(fov) / 2) / clampf(shape, 0.5, 0.8)))

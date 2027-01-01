@@ -45,7 +45,7 @@ func _draw():
 	if r.on and r.losing() > 0.0 and not g.busted:   # the one warning that needs the middle of the screen
 		label(Vector2(0, H * 0.27), "LOSING THEM", 66, CREAM, big, HORIZONTAL_ALIGNMENT_CENTER, W); var bw := 300.0; draw_rect(Rect2((W - bw) / 2, H * 0.27 + 22, bw, 12), INK); draw_rect(Rect2((W - bw) / 2 + 2, H * 0.27 + 24, (bw - 4) * (1.0 - r.losing()), 8), Color("ff6a3c"))
 	elif g.msg_t > 0 and not read: label(Vector2(0, H * 0.27), g.msg, 66, Color(CREAM, min(1, g.msg_t)), big, HORIZONTAL_ALIGNMENT_CENTER, W)
-	if g.time < 10 and not g.demo and not g.thumb.held():
+	if g.time < 10 and not g.demo and not g.thumb.held() and not Settings.buttons:
 		var c := Color(CREAM, clampf(10 - g.time, 0, 0.95)); var lines := ["Drag your thumb to steer", "Pull down to brake", "Pull down while turning to slide"]
 		if not OS.has_feature("mobile"): lines = ["Arrows steer, down brakes, space slides", "Or hold the mouse button and drag like a thumb:", "sideways steers, down brakes, down while turning slides"]
 		for k in 3: label(Vector2(0, H - 150 + k * 42), lines[k], 31, c, bold, HORIZONTAL_ALIGNMENT_CENTER, W)

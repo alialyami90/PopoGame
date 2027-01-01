@@ -11,6 +11,7 @@ const OFF := -60.0
 var snd := {}; var scraping := false
 var rpm := 900.0; var gear := 3; var load_ := 1.0; var squeal := 0.0  # also handy for a rev counter or tyre smoke
 var _v8: Array[Node] = []; var _flat4: Array[Node] = []; var _passes := []; var _rng := RandomNumberGenerator.new(); var _muffle := AudioEffectLowPassFilter.new()
+var bend := 0.0  # how fast the road turns under the car, set by steering.gd; phi is measured from the road
 var _v := -1.0; var _phi := 0.0; var _acc := 0.0; var _lat := 0.0; var _shift := 0.0; var _chirp_cd := 0.0; var _sus_rpm := 4000.0; var _yelp := false; var _siren_t := 0.0; var _t := 0.0
 
 func setup(suspect: Node3D):
@@ -80,7 +81,7 @@ func _my_engine(dt: float, me: Car, phi: float):
 	_engine(_v8, V8, live, lerpf(-11, -3, clampf(rpm / 5500, 0, 1)) + lerpf(-5, 0, load_), dt)
 
 func _tyres(dt: float, me: Car, phi: float, braking: bool):
-	_chirp_cd -= dt; var turn := absf(phi - _phi) / dt * me.v; _phi = phi
+	_chirp_cd -= dt; var turn := absf((phi - _phi) / dt + bend) * me.v; _phi = phi
 	_lat = lerpf(_lat, minf(turn, 25), 1 - exp(-14 * dt))  # sideways acceleration, m/s2
 	var slip := absf(me.yaw - phi); var go := clampf((me.v - 5) / 10, 0, 1); var old := squeal
 	squeal = maxf(smoothstep(SLIP[0], SLIP[1], slip), smoothstep(LAT[0], LAT[1], _lat)) * go
