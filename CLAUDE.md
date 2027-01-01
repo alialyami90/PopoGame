@@ -33,6 +33,16 @@ The game starts in `menu/menu.tscn`. The chase alone is `main.tscn`. Both are on
 
 Test: `& $godot --path highway-chase --headless --fixed-fps 60 res://test/drive.tscn` presses real keys, then lets an autopilot drive for 400 s. It ends with `FAILS: 0`. `res://test/powers.tscn` does the same for the power-ups (`-- only=pit,long` runs parts, `-- pics=pit` saves screenshots). `res://test/sound_tour.tscn` (without `--fixed-fps`) records a 38 s drive through every car sound to `user://sound_tour.wav`. `res://test/steering.tscn` tries both kinds of steering with drivers that react late, like people. `res://test/menu.tscn` taps through the whole menu on a throwaway save. `drive` and `menu` take `-- pics` for screenshots when there is a window. User arguments after `--`: `demo` (autopilot, skips the menu), `everything` (all cars and power-ups unlocked, on a save of its own), `free` or `assisted` (steering, for this run), `look=0` (golden hour) or `1` (night), `retro`, `clean`, `shots=5,10` (saves screenshots to `user://`, needs `--fixed-fps`).
 
+### Android test app
+
+`tools/build_android.sh` builds both apps on Linux, such as a cloud thread, without GitHub Actions (the owner wants none). Its first lines say what it needs; `dl.google.com` is not needed, because Ubuntu's own packages have the signing tools. `export_presets.cfg` holds the two apps: the normal game, and "Chase Unlocked" with everything unlocked, which installs beside it. On Windows, export the same presets from the editor.
+
+- Sign with the same key every time, or a phone refuses the update. The key is never in Git.
+- Raise `version/code` and `version/name` in both presets for each app you hand out.
+- The feature `testbuild` shows frames per second and the automatic quality (5 is full, 1 is lowest) during a chase. Leave it out of a store release.
+- To run the phone-only code on a PC, put `_custom_features="mobile,testbuild"` under `config_version` in a copy of `project.godot`. Do not commit that.
+- `tools/icon.gd` makes the icon.
+
 ## Direction set by the owner
 
 - First build: an endless highway that bends gently left and right, with no sharp turns. Keep it simple.
