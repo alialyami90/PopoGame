@@ -16,7 +16,7 @@ var cam_x := 0.0; var cam_yaw := 0.0; var cam_back := 8.0; var shake := 0.0; var
 var thumb := Thumb.new()
 const GONE := Transform3D(Basis(Vector3.RIGHT * 0.001, Vector3.UP * 0.001, Vector3.BACK * 0.001), Vector3(0, -50, 0))
 var puffs: MultiMesh; var puff := []; var puff_i := 0; var puff_t := 0.0; var sparks: CPUParticles3D; var skids: MultiMesh; var skid_i := 0; var caps := []
-var snd := {}; var rng := RandomNumberGenerator.new(); var shots := []; var hud: Control; var power := Powerups.new()
+var audio := CarAudio.new(); var snd := {}; var rng := RandomNumberGenerator.new(); var shots := []; var hud: Control; var power := Powerups.new()
 
 func _ready():
 	rng.seed = 7
@@ -90,12 +90,7 @@ func _move_puffs(dt: float):
 		else: puffs.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * s), q.p + Vector3.UP * s * 0.35)); puffs.set_instance_color(k, Color(q.c, q.c.a * (1 - f) * minf(1, f * 8)))
 func _clear_skids(): for k in skids.instance_count: skids.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -50, 0)))
 
-func _sounds():
-	for d in [["engine", -9.0], ["siren", -15.0], ["skid", -60.0], ["wind", -20.0], ["scrape", -60.0], ["hit1", -4.0], ["hit2", -4.0]]:
-		var st: AudioStreamWAV = load("res://sounds/%s.wav" % d[0]); var p := AudioStreamPlayer.new()
-		if not d[0].begins_with("hit"): st.loop_mode = AudioStreamWAV.LOOP_FORWARD; st.loop_end = int(st.get_length() * st.mix_rate)
-		p.stream = st; p.volume_db = d[1]; add_child(p); snd[d[0]] = p
-		if not d[0].begins_with("hit"): p.play()
+func _sounds(): add_child(audio); audio.setup(sus); snd = audio.snd
 
 func _say(t: String, d: float): msg = t; msg_t = d
 func _respawn(c: Car, at_s: float):
@@ -144,7 +139,7 @@ func _process(d: float):
 		for q in puff: q.p -= moved
 	road.update(me.s)
 	me.place(road, dt); sus.place(road, dt); for c in traffic: c.place(road, dt)
-	power.tick(dt); _fx(dt); _camera(dt); _audio()
+	power.tick(dt); _fx(dt); _camera(dt); audio.update(dt, me, phi, braking, sus, traffic, not (busted and bust_t > 4))
 	if not shots.is_empty():
 		# screenshot tests only (needs --fixed-fps): skip drawing until just before each capture
 		RenderingServer.render_loop_enabled = time > shots[0] - 0.25
@@ -183,7 +178,7 @@ func _drive(dt: float):
 		var side := signf(me.x); var imp := absf(sin(phi) * me.v); me.x = clampf(me.x, lo, hi); scrape = true
 		if imp > 2.5: _bang(imp * 0.10, 1); _pop_cap(me, 0 if side < 0 else 1)
 		phi = -phi * 0.3; me.yaw = me.yaw * 0.3 - side * 0.02; me.v = max(8.0, me.v - 5 * dt - imp * 0.5); sparks.position = Vector3(side, 0.55, -1.8)
-	sparks.emitting = scrape and me.v > 10; _vol("scrape", -12.0 if scrape and me.v > 10 else -60.0, dt)
+	sparks.emitting = scrape and me.v > 10; audio.scraping = scrape and me.v > 10
 
 func _suspect(dt: float):
 	if power.suspect(dt): return
@@ -193,7 +188,7 @@ func _suspect(dt: float):
 		if bust_t > 9: busted = false; damage = 0; sus.s = me.s + 190; sus.x = 0; sus.lane = 1; sus.v = 46; sus.mat.set_shader_parameter("hurt", 0.0); _say("NEW SUSPECT SPOTTED", 2.6)
 		return
 	var nerve := 0.5 + 0.5 * sin(time * 0.37) # bolder and sloppier in waves, so you get chances
-	var goal := 41.5 + 7.0 * nerve - damage * 4.0 + clampf((38 - gap) * 0.14, -9, 4)
+	var goal := 41.5 + 7.0 * nerve - damage * 4.0 + clampf((38 - gap) * 0.14, -9, 4) - clampf((gap - 200) * 0.06, 0, 12)  # never so far off that it leaves the built road
 	if fmod(time, 2.6) < dt: sus.lane = _pick_lane(sus, clampi(sus.lane + rng.randi_range(-1, 1), 0, 2), 60)
 	if not _free(sus, sus.lane, 42, 0): sus.lane = _pick_lane(sus, sus.lane, 60)
 	if gap < 14 and gap > 4 and fmod(time, 1.3) < dt: sus.lane = _pick_lane(sus, 0 if me.x > sus.x else 2, 40)
@@ -236,7 +231,7 @@ func _hurt(d: float, f: float):  # damages the suspect's car by d (1 = wrecked) 
 	if damage >= 1.0 and not busted: busted = true; bust_t = 0; _say("SUSPECT STOPPED", 4.0)
 func _bang(f: float, n: int):
 	if demo: print("t=%.1f hit damage=%.2f" % [time, damage])
-	shake = min(1.2, shake + f); me.bounce_v += 0.6; var p: AudioStreamPlayer = snd["hit%d" % n]; p.volume_db = -14 + 10 * clampf(f, 0, 1); p.pitch_scale = rng.randf_range(0.85, 1.15); p.play()
+	shake = min(1.2, shake + f); me.bounce_v += 0.6; audio.bang(f, n)
 func _pop_cap(c: Car, w: int):  # a hubcap flies off, as it should
 	if not c.hubs[w].visible: return
 	c.hubs[w].visible = false; var m := MeshInstance3D.new(); m.mesh = c.hubs[w].mesh; m.material_override = Car.hub_mat; add_child(m); var side := 1.0 if w % 2 else -1.0
@@ -251,7 +246,7 @@ func _fx(dt: float):
 		puff_t = 0.0
 		if sliding: for q in [-0.84, 0.84]: _emit(me, Vector3(q, 0.1, 1.6), Color(0.88, 0.86, 0.82, 0.55), 0.8, 1.0)
 		if damage > 0.55: _emit(sus, Vector3(rng.randf_range(-0.4, 0.4), 0.95, -1.6), Color(0.20, 0.19, 0.18, 0.42), 1.3, 1.1)
-	_move_puffs(dt); _vol("skid", -15.0 if sliding else -60.0, dt)
+	_move_puffs(dt)
 	if sliding:
 		for q in [-0.84, 0.84]:
 			var t := me.transform; t.origin = road.at(me.s, me.x, 0.045) + me.basis * Vector3(q, 0, 1.5); t.basis = Basis(Vector3.UP, -road.heading(me.s) - phi).scaled_local(Vector3(1, 1, me.v * dt + 0.02)); skids.set_instance_transform(skid_i, t); skid_i = (skid_i + 1) % skids.instance_count
@@ -269,9 +264,3 @@ func _camera(dt: float):
 	var j := Vector3(sin(time * 61), sin(time * 47 + 1), 0) * (shake * 0.07 + me.v * 0.00012)
 	var p := road.at(max(0.0, me.s - cam_back * cos(cam_yaw)), cam_x * 0.86 - sin(cam_yaw) * cam_back, 3.7) + j; var t := road.at(me.s + 9, cam_x * 0.84 + sin(cam_yaw) * 8, 0.35) + j * 0.5
 	cam.transform = Transform3D(Basis(), p).looking_at(t, Vector3.UP)
-
-func _vol(n: String, db: float, dt: float): snd[n].volume_db = lerpf(snd[n].volume_db, db, 1 - exp(-14 * dt))
-func _audio():
-	var gear := 0.0; var g := [0.0, 13.0, 24.0, 37.0, 70.0]
-	for k in 4: if me.v >= g[k] and me.v < g[k + 1]: gear = (me.v - g[k]) / (g[k + 1] - g[k])
-	snd.engine.pitch_scale = lerpf(snd.engine.pitch_scale, 1.0 + gear * 1.15, 0.2); snd.wind.volume_db = -34 + me.v * 0.32; snd.siren.volume_db = -60.0 if busted and bust_t > 4 else -17.0

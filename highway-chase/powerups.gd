@@ -29,11 +29,11 @@ func setup(game):
 	for id in KIT: cool[id] = 0.0
 	buttons = Buttons.new(); buttons.p = self; buttons.set_anchors_preset(Control.PRESET_FULL_RECT); buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE; g.hud.add_child(buttons)
 	_make_marks(); _make_strip(); _make_sparks()
-	for n in ["helicopter", "tyre_burst", "radio"]:  # optional recordings, silent until they exist
+	for n in ["helicopter", "tyre_burst", "radio"]:  # a missing recording is simply silent
 		for ext in ["ogg", "wav"]:
 			var path := "res://sounds/%s.%s" % [n, ext]
 			if shots.has(n) or not ResourceLoader.exists(path): continue
-			var a := AudioStreamPlayer.new(); a.stream = load(path); add_child(a); shots[n] = a
+			var a := AudioStreamPlayer.new(); a.stream = load(path); a.bus = "World"; add_child(a); shots[n] = a
 			if n == "helicopter" and a.stream is AudioStreamWAV: a.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD; a.stream.loop_end = int(a.stream.get_length() * a.stream.mix_rate)
 func _exit_tree(): Engine.time_scale = 1.0
 
@@ -109,7 +109,7 @@ func pit_hit() -> bool:
 	var side := signf(off); armed = 0.0; spin_t = 1.7; spin_from = g.sus.yaw; spin_dir = -side; slow_t = 0.55
 	g.sus.vx = side * 5.0
 	g.phi += side * 0.05; g.me.v = maxf(10.0, g.me.v - 5.0); g.me.s = minf(g.me.s, g.sus.s - 4.6); g.hit_cd = 0.9
-	g._hurt(KIT.pit.harm, 0.9)
+	g._hurt(KIT.pit.harm, 0.9); g.snd.chirp2.volume_db = -2.0; g.snd.chirp2.play()
 	if not g.busted: g._say("PIT!", 1.4)
 	return true
 func _pit(dt: float):
