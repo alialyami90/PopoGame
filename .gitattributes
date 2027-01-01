@@ -1,0 +1,20 @@
+# Godot writes LF on every platform, so keep LF here too. Otherwise Windows
+# shows whole files as changed.
+* text=auto eol=lf
+
+# Never touch or line-merge binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.exr binary
+*.hdr binary
+*.glb binary
+*.blend binary
+*.res binary
+*.scn binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.ttf binary
+*.otf binary

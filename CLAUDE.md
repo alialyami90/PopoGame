@@ -1,0 +1,99 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A police chase game for phones (iOS and Android), built in Godot 4.7.2. The player is the police, chasing a suspect who is escaping by car.
+
+**State as of 2027-01-01:** this folder holds only the engine and an editor addon. There is no game project here yet. The first build is a proof of concept. When its project lands, replace this note with the game's location, main scene, architecture and test setup.
+
+## Direction set by the owner
+
+- First build: an endless highway that bends gently left and right, with no sharp turns. Keep it simple.
+- Settling the graphics and look comes first. Further gameplay is decided after that.
+- Look: semi-real, with hints of Driver (PlayStation 1) in the colour palette, aesthetic and driving feel.
+- Graphics are original. Do not use Kenney's Car Kit: it was already tried and rejected.
+
+## Layout
+
+The engine and addon are inside `Godot_v4.7.2-stable_win64/`, which Git ignores, so it exists only in the main folder and not in worktrees:
+
+- `Godot_v4.7.2-stable_win64.exe` is the editor. The `_console.exe` beside it is the same engine with terminal output, so use it for every scripted command.
+- `agent-tools-source/` is a git clone of the third-party Godot Agent Tools addon (v0.3.1, upstream `BlakeBukowsky/GodotAgentTools`). It contains its own `project.godot`, which is the addon's development project and **not the game**. Do not build the game in there.
+- `agent-tools-store/` is a package manager's content-addressed cache. Never edit it, and exclude it from searches (about 3,000 hashed files).
+
+## Git and parallel work
+
+The top folder is a local Git repository with `main` as its branch. It has no remote: do not create a GitHub repository or push anywhere until the owner asks.
+
+Several threads may work on this PC at once, so each one that changes files uses its own branch in its own worktree. Two threads editing the main folder directly would overwrite each other and mix their commits.
+
+```powershell
+git worktree add .claude/worktrees/<topic> -b <topic> main   # start, from the main folder
+git worktree list                                            # see who is working where
+git worktree remove .claude/worktrees/<topic>                # finish, after merging
+```
+
+- Run `--headless --import` once in a new worktree, because the `.godot/` cache is not shared.
+- Commit Godot's `*.import` and `*.uid` files with the files they belong to.
+- To deliver, commit on your branch, merge `main` into it, and check that the game still runs. Then run `git merge --ff-only <topic>` in the main folder. Stop and ask if the main folder has uncommitted changes that are not yours.
+- Stage files by name instead of `git add -A` in the main folder, where another thread may have unfinished files.
+- Scenes (`.tscn`) and `project.godot` merge badly. Give each thread its own scenes and scripts, and let only one thread at a time change a shared scene or the project settings.
+
+## Commands
+
+PowerShell, from this folder or any worktree of it. `<project>` is the folder that holds the game's `project.godot`.
+
+```powershell
+$main = Split-Path (git rev-parse --path-format=absolute --git-common-dir)   # the main folder, even from a worktree
+$godot = Join-Path $main "Godot_v4.7.2-stable_win64\Godot_v4.7.2-stable_win64_console.exe"
+
+& $godot --path <project> --editor                     # open the editor
+& $godot --path <project>                              # run the game
+& $godot --path <project> --scene res://some.tscn      # run one scene
+& $godot --path <project> --headless --import          # import assets (needed after a fresh checkout)
+& $godot --path <project> --headless --check-only --script res://some.gd   # parse-check one script
+& $godot --path <project> --headless --quit-after 120  # smoke run, exits after 120 frames
+& $godot --path <project> --headless --export-debug "<preset>" <output>    # needs an export preset
+```
+
+`--headless` uses a dummy renderer, so it cannot produce screenshots. Visual checks need a real window.
+
+iOS export needs macOS with Xcode, so it cannot be done from this Windows PC. Android can.
+
+No test framework or linter is set up for the game yet. The addon's `test_run` tool detects GUT or GdUnit4 if one is installed.
+
+## Editing Godot files through Agent Tools
+
+Prefer the addon's MCP tools to hand-editing `.tscn`, `.tres` or `project.godot`. They write through Godot's own APIs, which keeps UIDs, sub-resource ids and signal connections valid.
+
+To use it in the game project:
+
+1. Copy `agent-tools-source/addons/agent_tools` into `<project>/addons/` and enable it in Project Settings > Plugins.
+2. Copy `agent-tools-source/.mcp.json` to the root of `<project>` (it runs `npx -y godot-agent-tools-mcp`, so Node 18+ is required), then restart Claude Code.
+3. Keep the editor open on the project. Its Output panel should show `[agent_tools] listening on 127.0.0.1:9920`.
+
+How it fits together: Claude Code talks MCP over stdio to the Node shim (`mcp/server.mjs`), which forwards each call as line-delimited JSON over TCP to the plugin running inside the editor. `registry.gd` dispatches it to a module in `tools/`. MCP names use underscores (`scene_add_node`) and map to dotted methods (`scene.add_node`).
+
+Things that catch people out:
+
+- With several editors open, each takes the next free port from 9920 to 9929, and calls go to the most recently started one. Use `session_list` and `session_activate` to choose.
+- While enabled, the plugin adds an `_MCPGameBridge` autoload to `project.godot` and removes it when disabled. It is not game code.
+- `run_scene_headless` does take screenshots, by briefly opening an offscreen window. They default to 320x240, so pass `resolution` when judging graphics.
+- `refs_validate_project` is the quickest whole-project check after moving or renaming files.
+- Every call to one tool module returning `null` means a parse error in that `.gd` file, not a logic bug.
+
+## Changing the addon itself
+
+Only needed if the addon has a bug. Read `agent-tools-source/CONTRIBUTING.md` first. A new tool takes three edits: the function in `tools/`, a dispatch line in `registry.gd`, and a schema in `mcp/server.mjs`. Afterwards toggle the plugin off and on, and restart the MCP connection. `.mcp.json` runs the published npm shim, so local `server.mjs` edits only take effect if the config points at that file with `node`.
+
+Its tests need an editor open on `agent-tools-source` with the plugin enabled and listening on port 9920. Each file is a separate script, run from that folder:
+
+```powershell
+node tests/smoke.mjs             # baseline tools
+node tests/run_enhancements.mjs  # run_scene_headless
+node tests/v030_tools.mjs        # v0.3 tools
+node tests/live_bridge.mjs       # needs a running game (F5)
+node tests/test_gut.mjs          # needs addons/gut installed
+```

@@ -1,0 +1,40 @@
+# Godot engine, addon source and package cache. Kept on this PC only: the
+# editor is 180 MB and is the same download for everyone.
+/Godot_v*/
+
+# Godot's per-checkout import cache. Rebuilt with --headless --import.
+# Keep *.import and *.uid files in Git; only this folder is ignored.
+.godot/
+
+# Exports and Android build template
+/build/
+/builds/
+**/android/build/
+*.apk
+*.aab
+*.aab.idsig
+*.apk.idsig
+*.ipa
+*.pck
+
+# Signing keys and credentials
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+export_credentials.cfg
+.env
+.env.*
+
+# Separate working copies, one per parallel thread
+/.claude/worktrees/
+/.claude/settings.local.json
+
+# Tools and operating system
+node_modules/
+__pycache__/
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
