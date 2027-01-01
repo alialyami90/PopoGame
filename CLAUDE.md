@@ -41,8 +41,7 @@ Test: `& $godot --path highway-chase --headless --fixed-fps 60 res://test/drive.
 
 `tools/build_android.sh` builds both apps on Linux, such as a cloud thread, without GitHub Actions (the owner wants none). Its first lines say what it needs; `dl.google.com` is not needed, because Ubuntu's own packages have the signing tools. `export_presets.cfg` holds the two apps: the normal game, and "Chase Unlocked" with everything unlocked, which installs beside it. On Windows, export the same presets from the editor.
 
-- Sign with the same key every time, or a phone refuses the update. The key is never in Git.
-- Raise `version/code` and `version/name` in both presets for each app you hand out.
+- The owner wants every new app to install over the last one. So sign with the same temporary test key every time (in the project's files under `android/signing-key`, never in Git), keep both package names, and raise `version/code` and `version/name` in both presets for each app you hand out. Before sending one, compare it with the last app: `apksigner verify --print-certs` and `aapt dump badging`.
 - The feature `testbuild` shows frames per second and the automatic quality (5 is full, 1 is lowest) during a chase. Leave it out of a store release.
 - To run the phone-only code on a PC, put `_custom_features="mobile,testbuild"` under `config_version` in a copy of `project.godot`. Do not commit that.
 - `tools/icon.gd` makes the icon.
