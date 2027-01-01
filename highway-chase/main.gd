@@ -1,21 +1,16 @@
 extends Node3D
 ## Highway chase proof of concept: driving, suspect, traffic, camera, light and sound.
 
-const LOOKS := [
-	{name = "BLEACHED DAY", top = "5f88a6", mid = "a3b8be", hor = "d8d2c0", fog = "c9c5b6", sun = "fff0d8", sun_e = 1.3, sun_rot = Vector3(-34, 38, 0), amb = "b9bcb4", amb_e = 0.62, fog_b = 25.0, fog_e = 480.0, cloud = "ece5d2", cloud_a = 0.55, near = "a8a594", far = "b9b6a5", lit = 0.0, dark = 0.0, glow = 0.35, sat = 0.76, con = 1.16, sh = Vector3(0.018, 0.026, 0.030), hi = Vector3(1.015, 1.0, 0.955), road = "f4f5f6", stars = 0.0},
-	{name = "GOLDEN HOUR", top = "5d6d85", mid = "c79d78", hor = "f0b573", fog = "d99f68", sun = "ffb266", sun_e = 1.5, sun_rot = Vector3(-15, 157, 0), amb = "8d8390", amb_e = 0.62, fog_b = 15.0, fog_e = 430.0, cloud = "d9a083", cloud_a = 0.7, near = "8a6a5c", far = "b08568", lit = 0.25, dark = 0.45, glow = 1.0, sat = 0.84, con = 1.08, sh = Vector3(0.030, 0.022, 0.034), hi = Vector3(1.04, 0.99, 0.90), road = "fff0e0", stars = 0.0},
-	{name = "NIGHT SHIFT", top = "0b1420", mid = "16222e", hor = "4a3c35", fog = "2a2725", sun = "8fa6c4", sun_e = 0.26, sun_rot = Vector3(-46, 30, 0), amb = "4d5667", amb_e = 0.66, fog_b = 10.0, fog_e = 420.0, cloud = "3a342f", cloud_a = 0.55, near = "10151a", far = "1e2226", lit = 1.0, dark = 1.0, glow = 0.0, sat = 0.86, con = 1.06, sh = Vector3(0.010, 0.017, 0.028), hi = Vector3(1.03, 1.0, 0.94), road = "e6dccf", stars = 0.5}]
+const LOOKS := Gfx.LOOKS  # colours, light and effects live in gfx.gd
 
 var road := Highway.new(); var me: Car; var sus: Car; var traffic: Array[Car] = []
-var cam := Camera3D.new(); var env := Environment.new(); var sky_mat := ShaderMaterial.new(); var sun := DirectionalLight3D.new(); var grade := ShaderMaterial.new()
-var police_l: Array[OmniLight3D] = []; var beam := SpotLight3D.new()
+var cam := Camera3D.new(); var gfx := Gfx.new()
 var look := 0; var retro := false; var clean := false; var demo := false
 var time := 0.0; var damage := 0.0; var busted := false; var bust_t := 0.0; var msg := ""; var msg_t := 0.0; var hit_cd := 0.0
 var input_steer := 0.0; var phi := 0.0; var sliding := false; var braking := false
 var cam_x := 0.0; var cam_yaw := 0.0; var cam_back := 8.0; var shake := 0.0; var fov := 47.0
 var touched := false; var steer_id := -1; var brake_id := -1; var steer_from := Vector2.ZERO; var steer_now := Vector2.ZERO
-const GONE := Transform3D(Basis(Vector3.RIGHT * 0.001, Vector3.UP * 0.001, Vector3.BACK * 0.001), Vector3(0, -50, 0))
-var puffs: MultiMesh; var puff := []; var puff_i := 0; var puff_t := 0.0; var sparks: CPUParticles3D; var skids: MultiMesh; var skid_i := 0; var caps := []
+var caps := []
 var snd := {}; var rng := RandomNumberGenerator.new(); var shots := []; var hud: Control
 
 func _ready():
@@ -26,15 +21,14 @@ func _ready():
 		elif a == "retro": retro = true
 		elif a.begins_with("look="): look = int(a.trim_prefix("look="))
 		elif a.begins_with("shots="): for q in a.trim_prefix("shots=").split(","): shots.append(float(q))
-	_fit_window(); add_child(road); road.setup(); _world()
+	_fit_window(); add_child(road); road.setup(); cam.far = 900; cam.near = 0.2; add_child(cam); cam.make_current()
 	me = Car.make("police"); me.s = 110; me.x = 0; me.v = 34; add_child(me)
 	sus = Car.make("suspect"); sus.s = 165; sus.x = 3.7; sus.v = 40; sus.lane = 2; add_child(sus)
 	var kinds := ["sedan", "wagon", "pickup", "sedan", "truck", "wagon", "sedan", "pickup", "sedan", "truck", "wagon", "sedan", "sedan", "pickup"]
 	for i in kinds.size():
 		var c := Car.make(kinds[i], Car.PAINTS[(i * 5 + 1) % Car.PAINTS.size()] if kinds[i] != "truck" else ["d8ccb0", "b9c0b4"][i % 2]); c.dir = 1.0 if i < 8 else -1.0
 		add_child(c); traffic.append(c); _respawn(c, me.s + 40 + i * 42 if i < 8 else me.s + 60 + (i - 8) * 75)
-	_effects(); _sounds(); road.fill(me.s); set_look(look); _say("CATCH THE SUSPECT", 3.0)
-	var layer := CanvasLayer.new(); layer.layer = 0; add_child(layer); var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.material = grade; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; layer.add_child(r)
+	add_child(gfx); gfx.setup(self, road); _sounds(); road.fill(me.s); set_look(look); _say("CATCH THE SUSPECT", 3.0)
 	var l2 := CanvasLayer.new(); l2.layer = 1; add_child(l2); hud = load("res://hud.gd").new(); hud.g = self; hud.set_anchors_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; l2.add_child(hud)
 	_camera(1.0)
 
@@ -44,50 +38,7 @@ func _fit_window():  # on a PC, a phone-shaped window as tall as the screen allo
 	var room := DisplayServer.screen_get_usable_rect(w.current_screen); var tall := int(room.size.y * 0.92)
 	w.size = Vector2i(tall * 9 / 16, tall); w.position = room.position + (room.size - w.size) / 2
 
-func _world():
-	sky_mat.shader = load("res://shaders/sky.gdshader"); sky_mat.set_shader_parameter("skyline", load("res://textures/skyline.png")); sky_mat.set_shader_parameter("clouds", load("res://textures/clouds.png"))
-	var sky := Sky.new(); sky.sky_material = sky_mat; sky.radiance_size = Sky.RADIANCE_SIZE_128; env.background_mode = Environment.BG_SKY; env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_sky_affect = 0.0; env.fog_depth_curve = 0.85; env.fog_density = 1.0
-	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
-	sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_max_distance = 85; sun.directional_shadow_split_1 = 0.18; sun.shadow_bias = 0.06; sun.shadow_blur = 1.6; sun.shadow_normal_bias = 1.5; add_child(sun)
-	cam.far = 900; cam.near = 0.2; add_child(cam); cam.make_current(); grade.shader = load("res://shaders/grade.gdshader")
-
-func set_look(i: int):
-	look = posmod(i, LOOKS.size()); var L: Dictionary = LOOKS[look]
-	for p in [["top", "top"], ["mid", "mid"], ["horizon", "hor"], ["sun_color", "sun"], ["cloud_color", "cloud"], ["city_near", "near"], ["city_far", "far"]]: sky_mat.set_shader_parameter(p[0], Color(L[p[1]]))
-	sun.rotation_degrees = L.sun_rot; sun.light_color = Color(L.sun); sun.light_energy = L.sun_e
-	sky_mat.set_shader_parameter("sun_dir", sun.basis.z); sky_mat.set_shader_parameter("sun_glow", L.glow); sky_mat.set_shader_parameter("cloud_amount", L.cloud_a); sky_mat.set_shader_parameter("city_lights", L.lit); sky_mat.set_shader_parameter("stars", L.stars)
-	env.ambient_light_color = Color(L.amb); env.ambient_light_energy = L.amb_e; env.fog_light_color = Color(L.fog); env.fog_depth_begin = L.fog_b; env.fog_depth_end = L.fog_e; env.fog_light_energy = 1.0
-	for p in [["saturation", "sat"], ["contrast", "con"], ["shadows", "sh"], ["highlights", "hi"]]: grade.set_shader_parameter(p[0], L[p[1]])
-	grade.set_shader_parameter("retro", 1.0 if retro else 0.0)
-	road.mats.road.albedo_color = Color(L.road); road.mats.building.emission_energy_multiplier = 1.1 * L.lit; road.mats.ads.emission_energy_multiplier = 0.55 * L.dark; road.mats.signs.emission_energy_multiplier = 0.35 * L.dark; road.mats.lamp.emission_energy_multiplier = 3.0 * L.dark
-	road.set_night(L.dark > 0.8); beam.light_energy = 16.0 * L.dark; beam.visible = L.dark > 0.3
-
-func _effects():
-	for k in 2: var o := OmniLight3D.new(); o.light_color = [Color(1, 0.08, 0.05), Color(0.1, 0.25, 1)][k]; o.omni_range = 11; o.omni_attenuation = 1.3; o.position = Vector3([0.9, -0.9][k], 2.1, 0.3); me.add_child(o); police_l.append(o)
-	beam.position = Vector3(0, 0.9, -2.9); beam.rotation_degrees = Vector3(-4, 0, 0); beam.spot_range = 60; beam.spot_angle = 30; beam.spot_attenuation = 0.9; beam.light_color = Color(1, 0.9, 0.72); me.add_child(beam)
-	_make_puffs()
-	sparks = CPUParticles3D.new(); sparks.emitting = false; sparks.amount = 26; sparks.lifetime = 0.35; sparks.local_coords = false; sparks.direction = Vector3(0, 0.5, 1); sparks.spread = 28; sparks.initial_velocity_min = 5; sparks.initial_velocity_max = 13; var bm := BoxMesh.new(); bm.size = Vector3(0.025, 0.025, 0.28); var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.albedo_color = Color(1, 0.75, 0.35); bm.material = sm; sparks.mesh = bm; sparks.particle_flag_align_y = false; me.add_child(sparks)
-	skids = MultiMesh.new(); skids.transform_format = MultiMesh.TRANSFORM_3D; var q := PlaneMesh.new(); q.size = Vector2(0.2, 1.0); var km := StandardMaterial3D.new(); km.albedo_color = Color(0.03, 0.028, 0.026, 0.62); km.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; km.roughness = 1; q.material = km; skids.mesh = q; skids.instance_count = 260; _clear_skids()
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = skids; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.custom_aabb = AABB(Vector3.ONE * -9000, Vector3.ONE * 18000); add_child(mi)
-func _make_puffs():  # one pool of soft smoke sprites shared by tyres and damaged engines
-	puffs = MultiMesh.new(); puffs.transform_format = MultiMesh.TRANSFORM_3D; puffs.use_colors = true
-	var q := QuadMesh.new(); q.size = Vector2.ONE; var m := StandardMaterial3D.new(); m.albedo_texture = load("res://textures/smoke.png"); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.billboard_keep_scale = true; q.material = m
-	puffs.mesh = q; puffs.instance_count = 90
-	for k in 90: puff.append({t = 9.0, life = 1.0, p = Vector3.ZERO, v = Vector3.ZERO, c = Color.WHITE, z = 1.0}); puffs.set_instance_transform(k, GONE); puffs.set_instance_color(k, Color(1, 1, 1, 0))
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = puffs; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.custom_aabb = AABB(Vector3.ONE * -9000, Vector3.ONE * 18000); add_child(mi)
-func _emit(c: Car, at_local: Vector3, col: Color, life: float, size: float):
-	var tint: Color = Color.WHITE.lerp(Color(LOOKS[look].amb), LOOKS[look].dark * 0.85); var fwd := -c.basis.z
-	puff[puff_i] = {t = 0.0, life = life, p = c.transform * at_local, v = fwd * c.v * 0.82 + Vector3(rng.randf_range(-1, 1), rng.randf_range(0.5, 1.5), rng.randf_range(-1, 1)), c = Color(col.r * tint.r, col.g * tint.g, col.b * tint.b, col.a), z = size * rng.randf_range(0.8, 1.3)}; puff_i = (puff_i + 1) % puff.size()
-func _move_puffs(dt: float):
-	for k in puff.size():
-		var q: Dictionary = puff[k]
-		if q.t >= q.life: continue
-		q.t += dt; q.p += q.v * dt; q.v *= exp(-1.1 * dt); var f: float = q.t / q.life; var s: float = q.z * (0.35 + 1.5 * sqrt(f))
-		if f >= 1.0: puffs.set_instance_transform(k, GONE)
-		else: puffs.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * s), q.p + Vector3.UP * s * 0.35)); puffs.set_instance_color(k, Color(q.c, q.c.a * (1 - f) * minf(1, f * 8)))
-func _clear_skids(): for k in skids.instance_count: skids.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -50, 0)))
+func set_look(i: int): look = posmod(i, LOOKS.size()); gfx.apply(look, retro)
 
 func _sounds():
 	for d in [["engine", -9.0], ["siren", -15.0], ["skid", -60.0], ["wind", -20.0], ["scrape", -60.0], ["hit1", -4.0], ["hit2", -4.0]]:
@@ -145,11 +96,10 @@ func _process(d: float):
 	var dt: float = min(d, 0.05); time += dt; msg_t -= dt; hit_cd -= dt
 	_drive(dt); _suspect(dt); _traffic(dt); _collide(dt)
 	if Vector2(me.position.x, me.position.z).length() > 1500:
-		var moved := road.rebase(me.s); _clear_skids()
-		for q in puff: q.p -= moved
+		var moved := road.rebase(me.s); gfx.rebase(moved)
 	road.update(me.s)
 	me.place(road, dt); sus.place(road, dt); for c in traffic: c.place(road, dt)
-	_fx(dt); _camera(dt); _audio()
+	_fx(dt); _camera(dt); gfx.step(dt); _audio()
 	if not shots.is_empty():
 		# screenshot tests only (needs --fixed-fps): skip drawing until just before each capture
 		RenderingServer.render_loop_enabled = time > shots[0] - 0.25
@@ -186,8 +136,9 @@ func _drive(dt: float):
 	if me.x < lo or me.x > hi:
 		var side := signf(me.x); var imp := absf(sin(phi) * me.v); me.x = clampf(me.x, lo, hi); scrape = true
 		if imp > 2.5: _bang(imp * 0.10, 1); _pop_cap(me, 0 if side < 0 else 1)
-		phi = -phi * 0.3; me.yaw = me.yaw * 0.3 - side * 0.02; me.v = max(8.0, me.v - 5 * dt - imp * 0.5); sparks.position = Vector3(side, 0.55, -1.8)
-	sparks.emitting = scrape and me.v > 10; _vol("scrape", -12.0 if scrape and me.v > 10 else -60.0, dt)
+		phi = -phi * 0.3; me.yaw = me.yaw * 0.3 - side * 0.02; me.v = max(8.0, me.v - 5 * dt - imp * 0.5)
+		if me.v > 10: gfx.scrape(me, side)
+	_vol("scrape", -12.0 if scrape and me.v > 10 else -60.0, dt)
 
 func _suspect(dt: float):
 	var gap := sus.s - me.s
@@ -223,7 +174,7 @@ func _collide(_dt: float):
 		var rel := absf(me.v - sus.v) + absf(sin(phi) * me.v - sus.vx) * 0.8; var side := signf(sus.x - me.x + 0.001); var behind := sus.s > me.s
 		if absf(sus.x - me.x) > 1.5: sus.vx += side * 4.5; me.x -= side * 0.12; phi -= side * 0.02
 		else: var m := me.v; me.v = min(me.v, sus.v) - 2.5; sus.v = max(sus.v, m) + (2.0 if behind else 0.0); me.s = sus.s - (me.half + sus.half + 0.05) * (1 if behind else -1); sus.vx += rng.randf_range(-4, 4)
-		if hit_cd <= 0: hit_cd = 0.5; damage += 0.09 + clampf(rel * 0.012, 0, 0.16); _bang(0.5 + rel * 0.05, 2); _pop_cap(sus, rng.randi_range(0, 3)); sus.mat.set_shader_parameter("hurt", clampf(damage, 0, 1))
+		if hit_cd <= 0: hit_cd = 0.5; damage += 0.09 + clampf(rel * 0.012, 0, 0.16); _bang(0.5 + rel * 0.05, 2); gfx.crash(me, sus, clampf(rel * 0.06, 0.15, 1)); _pop_cap(sus, rng.randi_range(0, 3)); sus.mat.set_shader_parameter("hurt", clampf(damage, 0, 1))
 		if damage >= 1.0: busted = true; bust_t = 0; _say("SUSPECT STOPPED", 4.0)
 	for c in traffic:
 		if c.dir < 0: continue
@@ -232,7 +183,7 @@ func _collide(_dt: float):
 				var side := signf(c.x - a.x + 0.001)
 				if absf(c.x - a.x) > 1.5: c.vx += side * 3; a.x -= side * 0.1
 				elif a.s < c.s: var dv: float = a.v - c.v; c.v += max(0, dv) * 0.6; a.v = max(8.0, a.v - max(0, dv) * 0.55 - 1); a.s = c.s - c.half - a.half - 0.05; c.vx += side * 3.5; c.wobble = side * clampf(dv * 0.018, 0, 0.4)
-				if a == me and hit_cd <= 0: hit_cd = 0.4; _bang(0.8, 1); _pop_cap(c, rng.randi_range(0, 3))
+				if a == me and hit_cd <= 0: hit_cd = 0.4; _bang(0.8, 1); gfx.crash(me, c, 0.5); _pop_cap(c, rng.randi_range(0, 3))
 
 func _bang(f: float, n: int):
 	if demo: print("t=%.1f hit damage=%.2f" % [time, damage])
@@ -243,18 +194,7 @@ func _pop_cap(c: Car, w: int):  # a hubcap flies off, as it should
 	caps.append({n = m, s = c.s, x = c.x + side, h = 0.4, v = c.v * 0.9, vx = side * rng.randf_range(1, 3), vh = rng.randf_range(2, 4.5), t = 0.0, r = 0.0})
 
 func _fx(dt: float):
-	var L: Dictionary = LOOKS[look]; var f := fmod(time * 2.1, 1.0); var pr := 1.0 if (f < 0.12 or (f > 0.2 and f < 0.34)) else 0.0; var pb := 1.0 if (f > 0.5 and f < 0.62) or (f > 0.7 and f < 0.84) else 0.0; var k: float = 0.55 + 0.45 * L.dark
-	me.bar[0].emission_energy_multiplier = pr * 3.5; me.bar[1].emission_energy_multiplier = pb * 3.5; me.glow("red", pr * k); me.glow("blue", pb * k); police_l[0].light_energy = pr * (0.9 + 3.2 * L.dark); police_l[1].light_energy = pb * (0.9 + 3.2 * L.dark)
-	me.lights(L.dark, braking); sus.lights(L.dark, sus.v < sus.last_v - 0.02 or busted); for c in traffic: c.lights(L.dark, false)
-	puff_t += dt
-	if puff_t > 0.035:
-		puff_t = 0.0
-		if sliding: for q in [-0.84, 0.84]: _emit(me, Vector3(q, 0.1, 1.6), Color(0.88, 0.86, 0.82, 0.55), 0.8, 1.0)
-		if damage > 0.55: _emit(sus, Vector3(rng.randf_range(-0.4, 0.4), 0.95, -1.6), Color(0.20, 0.19, 0.18, 0.42), 1.3, 1.1)
-	_move_puffs(dt); _vol("skid", -15.0 if sliding else -60.0, dt)
-	if sliding:
-		for q in [-0.84, 0.84]:
-			var t := me.transform; t.origin = road.at(me.s, me.x, 0.045) + me.basis * Vector3(q, 0, 1.5); t.basis = Basis(Vector3.UP, -road.heading(me.s) - phi).scaled_local(Vector3(1, 1, me.v * dt + 0.02)); skids.set_instance_transform(skid_i, t); skid_i = (skid_i + 1) % skids.instance_count
+	_vol("skid", -15.0 if sliding else -60.0, dt)
 	for c in caps.duplicate():
 		c.t += dt; c.vh -= 14 * dt; c.h += c.vh * dt; c.s += c.v * dt; c.x += c.vx * dt; c.r += dt * 16; c.v *= exp(-0.5 * dt)
 		if c.h < 0.2: c.h = 0.2; c.vh = absf(c.vh) * 0.5
