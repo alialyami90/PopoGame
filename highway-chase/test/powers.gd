@@ -27,6 +27,7 @@ func fresh(gap := 30.0, clear := true):  # a healthy suspect close ahead
 	if clear: for c in g.traffic: if c.s < g.me.s + 400: c.s += 450
 	for id in g.power.cool: g.power.cool[id] = 0.0
 func _ready():
+	Profile.path = "user://powers_test.cfg"; Profile.loaded = true; for id in Powerups.KIT: Profile.owned[id] = true   # all four, without touching the real save
 	if DisplayServer.get_name() == "headless": get_window().size = Vector2i(720, 1280)
 	for a in OS.get_cmdline_user_args():
 		if a == "pics": pics = Powerups.KIT.keys()
