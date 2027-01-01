@@ -20,7 +20,9 @@ Licences were checked on the source pages on 2027-01-01. `../sounds.py` turns th
 | road_cabin_loop | [van ride, high speed highway](https://freesound.org/s/404975/) | kyles | Road noise, passing cars |
 | wind_loop | [Sound of the wind](https://freesound.org/s/425044/), recorded while driving | ritacataludo | Wind, passing cars |
 | oh58 | [OH-58 Helicopter Loop](https://freesound.org/s/184412/) | qubodup | Helicopter |
+| sniper_field | [Sniper Shot in Field 3](https://freesound.org/s/855608/), from a US National Guard video | qubodup | Helicopter sniper |
+| sniper_echo | [Sniper Shot Echoey](https://freesound.org/s/815476/), from a US military video | qubodup | Helicopter sniper, echo |
 | radio_squelch | [Radio Sign Off / Squelch](https://freesound.org/s/524205/) | JovianSounds | Police radio |
 
 The files were fetched through public GitHub projects that carry them: theworker02/car-engine-sound-library,
-bhittu21/switchback-racer, AmanWasti9/car-racing, paulbrie/rts and sea835/ten-tides-game.
+bhittu21/switchback-racer, AmanWasti9/car-racing, paulbrie/rts, sea835/ten-tides-game and jaher/shadow-six.
