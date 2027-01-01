@@ -35,7 +35,7 @@ func _ready():
 	ok("thumb pull in a turn slides", big > 0.15 and g.thumb.slide and not g.braking, big); await pic("thumb_slide"); drag(c + Vector2(20, 95)); ok("slide holds while countersteering", g.thumb.slide and g.thumb.steer > 0, g.thumb.steer); touch(c, false); await wait(2)
 	touch(c, true, 0); touch(c + Vector2(50, -300), true, 1); drag(c + Vector2(250, -300), 1); ok("second finger is ignored", g.thumb.steer == 0.0, g.thumb.steer); touch(c, false, 1); touch(c, false, 0)
 	touch(g.hud.look_box().get_center(), true); touch(g.hud.look_box().get_center(), false); await get_tree().process_frame; ok("look label is tappable", g.look == 1 and not g.thumb.held(), g.look); g.set_look(0)
-	for k in 3: key(KEY_L, true); key(KEY_L, false); await get_tree().process_frame
+	for k in Gfx.LOOKS.size(): key(KEY_L, true); key(KEY_L, false); await get_tree().process_frame
 	ok("look key cycles back", g.look == 0, g.look)
 	await wait(25); ok("hands off stays on the road", absf(Contact.wall(g.me)) < 0.05, g.me.x)
 	g.demo = true; var caught := 0; var was := false; var far := 0.0; var bad := 0; t0 = g.time; var lo := 99.0; var chunks_min := 99; var deep := 0.0; var dug := 0.0; var cars: Array = [g.me, g.sus] + g.traffic.filter(func(c): return c.dir > 0)

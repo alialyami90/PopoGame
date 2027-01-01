@@ -55,7 +55,7 @@ func glow(n: String, e: float):
 	if not glows.has(n): return
 	var g: Array = glows[n]; g[0].albedo_color = Color(g[2], clampf(e, 0, 1))
 	for q in g[1]: q.visible = e > 0.01
-func lights(dark: float, braking: bool):  # dark 0 = day, 1 = night
+func lights(dark: float, braking: bool):  # dark 0 = full daylight, 1 = night
 	tail_mat.emission_energy_multiplier = 2.6 if braking else 0.12 + 0.9 * dark; glow("tail", (0.75 if braking else 0.42 * dark) * (0.5 + 0.5 * dark)); head_mat.emission_energy_multiplier = 3.0 * dark; glow("head", 0.9 * dark)
 
 func settle(dt: float):  # a knocked car swings round, then its tyres pull it straight again
