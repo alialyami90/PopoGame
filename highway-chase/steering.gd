@@ -7,6 +7,7 @@ class_name Steering extends RefCounted
 const LOCK := 20.0        # how hard the car turns at full lock, sideways m/s2. The sharpest bend needs 9 at 45 m/s (100 mph), 14 at top speed
 const SLOW_TURN := 1.0    # the fastest it ever turns, radians a second. Only matters below 20 m/s
 const ANSWER := 7.0       # how quickly the nose follows the wheel. Lower feels heavier
+const BACK := 2.0         # how much faster the nose comes round when it is steered back towards the road's direction, for quick changes of direction
 const GRIP := 8.0         # how quickly the car's path follows its nose. Lower slides more
 const STRAIGHTEN := 1.2   # how strongly the tyres pull the nose back to the path after a slide or a knock
 const SLIDE_TURN := 1.7   # handbrake: how much faster the nose comes round
@@ -15,7 +16,7 @@ const SCRAPE := 18.0      # speed lost per second while rubbing along a barrier,
 const SCRAPE_TO := 24.0   # and the speed below which a barrier stops slowing the car
 const FOLLOW := 0.0       # share of each bend the car takes by itself. 0 = none, 1 = on rails
 const KEYS := 0.9         # share of full lock that the arrow keys give, as they can't be pressed halfway
-const KEY_PACE := 7.0     # how fast the keys wind the wheel on and off, full locks a second
+const KEY_PACE := 10.0     # how fast the keys wind the wheel on and off, full locks a second
 const CAMERA := 0.85      # how far the camera turns with the car instead of with the road
 const WIDEST := 1.1       # the furthest the nose can point away from the road, radians
 
@@ -32,7 +33,8 @@ func step(g, dt: float, hand: bool):
 
 func _free(g, dt: float, hand: bool):
 	var me: Car = g.me
-	turn = lerpf(turn, g.input_steer * most(me.v) * (SLIDE_TURN if hand else 1.0), 1 - exp(-ANSWER * dt))
+	var back := 1.0 + (BACK - 1.0) * clampf(-signf(g.input_steer) * me.yaw / 0.12, 0, 1)
+	turn = lerpf(turn, g.input_steer * most(me.v) * (SLIDE_TURN if hand else 1.0) * back, 1 - exp(-ANSWER * back * dt))
 	rub = 0.3 if g.audio.scraping else rub - dt
 	if rub > 0 and me.v > SCRAPE_TO: me.v = maxf(SCRAPE_TO, me.v - SCRAPE * dt)
 	# headings are measured from the road, so a road that bends away turns them the other way

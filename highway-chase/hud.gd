@@ -31,7 +31,7 @@ func _draw():
 	label(filter_box().position + Vector2(0, 31), "PS1 FILTER: " + ("ON" if g.retro else "OFF"), 23, Color(CREAM, 0.8), bold, right, 276 - m)
 	if OS.has_feature("testbuild"): label(filter_box().position + Vector2(0, 79), "%d FPS, QUALITY %d OF 5" % [Engine.get_frames_per_second(), 5 - g.gfx.level], 23, Color(CREAM, 0.8), bold, right, 276 - m)   # only in the phone test app
 	if g.msg_t > 0: label(Vector2(0, H * 0.27), g.msg, 66, Color(CREAM, min(1, g.msg_t)), big, HORIZONTAL_ALIGNMENT_CENTER, W)
-	if g.time < 10 and not g.demo and not g.thumb.held():
+	if g.time < 10 and not g.demo and not g.thumb.held() and not Settings.buttons:
 		var c := Color(CREAM, clampf(10 - g.time, 0, 0.95)); var lines := ["Drag your thumb to steer", "Pull down to brake", "Pull down while turning to slide"]
 		if not OS.has_feature("mobile"): lines = ["Arrows steer, down brakes, space slides", "Or hold the mouse button and drag like a thumb:", "sideways steers, down brakes, down while turning slides"]
 		for k in 3: label(Vector2(0, H - 150 + k * 42), lines[k], 31, c, bold, HORIZONTAL_ALIGNMENT_CENTER, W)

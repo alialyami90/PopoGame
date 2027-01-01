@@ -168,25 +168,27 @@ func _build_pause():
 		Signs.text(b, Vector2(36 * u, mid + 16 * u), "Give up", 46 * u, Signs.CREAM); Signs.text(b, Vector2(36 * u, mid + 11 * u), "Pays no coins", 31 * u, Color(Signs.CREAM, 0.88), Signs.text_font, HORIZONTAL_ALIGNMENT_RIGHT, b.size.x - 72 * u), give_up)
 
 func _volumes() -> Array: return [["Music", "music"], ["Sound", "sound"]].filter(func(v): return Settings.has_bus(v[0]))
-func _settings_height() -> float: return 226.0 + 104.0 * (1 + _volumes().size()) + 14.0
+func _settings_height() -> float: return 330.0 + 104.0 * (1 + _volumes().size()) + 14.0
+func _pair(y: float, labels: Array, spoken: String, second: bool, press: Callable):  # two plates, cream for the one in use
+	var sw := 186 * u
+	for k in 2:
+		var on := (k == 1) == second; var label: String = labels[k]
+		_button(stage, Rect2(left + wide - 20 * u - sw * (2 - k), y, sw, TOUCH * u), label + spoken + (", in use" if on else ""), func(b: Button):
+			Signs.plate(b, Rect2(Vector2.ZERO, b.size).grow_individual(-4 * u, -12 * u, -4 * u, -12 * u), Signs.CREAM if on else Signs.GREEN_DOWN, 14 * u)
+			Signs.text(b, Vector2(0, b.size.y / 2 + 12 * u), label, 35 * u, Signs.INK if on else Signs.CREAM, null, HORIZONTAL_ALIGNMENT_CENTER, b.size.x), press.bind(k == 1))
 func _build_settings():
 	var h := 122 * u; var y := size.y - _bottom() - h; var ph := _settings_height() * u; var py := y - 20 * u - ph; var m := 32 * u; var steps := _volumes(); steps.push_front(["Sensitivity", "sensitivity"])
 	_board(Rect2(left, py, wide, ph), func(c: Control):
-		Signs.board(c, Rect2(Vector2.ZERO, c.size), Signs.GREEN, Signs.CREAM, u); Signs.text(c, Vector2(m, 76 * u), "Steering", 42 * u, Signs.CREAM)
-		c.draw_multiline_string(Signs.text_font, Vector2(m, 158 * u), "The car keeps to the road by itself. You only change lanes." if Settings.assisted else "The car goes where you point it. Steer through every bend.", HORIZONTAL_ALIGNMENT_LEFT, c.size.x - m * 2, int(28 * u), 2, Color(Signs.CREAM, 0.92))
+		Signs.board(c, Rect2(Vector2.ZERO, c.size), Signs.GREEN, Signs.CREAM, u); Signs.text(c, Vector2(m, 76 * u), "Controls", 42 * u, Signs.CREAM); Signs.text(c, Vector2(m, 180 * u), "Steering", 42 * u, Signs.CREAM); c.draw_rect(Rect2(30 * u, 121 * u, c.size.x - 60 * u, 2 * u), Color(Signs.CREAM, 0.28))
+		c.draw_multiline_string(Signs.text_font, Vector2(m, 262 * u), "The car keeps to the road by itself. You only change lanes." if Settings.assisted else "The car goes where you point it. Steer through every bend.", HORIZONTAL_ALIGNMENT_LEFT, c.size.x - m * 2, int(28 * u), 2, Color(Signs.CREAM, 0.92))
 		for k in steps.size():
-			var top := (226 + 104 * k) * u; c.draw_rect(Rect2(30 * u, top - u, c.size.x - 60 * u, 2 * u), Color(Signs.CREAM, 0.28)); Signs.text(c, Vector2(m, top + 67 * u), steps[k][0], 42 * u, Signs.CREAM)
+			var top := (330 + 104 * k) * u; c.draw_rect(Rect2(30 * u, top - u, c.size.x - 60 * u, 2 * u), Color(Signs.CREAM, 0.28)); Signs.text(c, Vector2(m, top + 67 * u), steps[k][0], 42 * u, Signs.CREAM)
 			for q in Settings.STEPS: Signs.plate(c, Rect2(c.size.x - (232 - q * 24) * u, top + 34 * u, 16 * u, 36 * u), Signs.YELLOW if q < Settings.get_level(steps[k][1]) else Signs.GREEN_DOWN, 4 * u))
-	var sw := 186 * u
-	for k in 2:
-		var on := (k == 1) == Settings.assisted; var label: String = ["Free", "Assisted"][k]
-		_button(stage, Rect2(left + wide - 20 * u - sw * (2 - k), py + 14 * u, sw, TOUCH * u), label + " steering" + (", in use" if on else ""), func(b: Button):
-			Signs.plate(b, Rect2(Vector2.ZERO, b.size).grow_individual(-4 * u, -12 * u, -4 * u, -12 * u), Signs.CREAM if on else Signs.GREEN_DOWN, 14 * u)
-			Signs.text(b, Vector2(0, b.size.y / 2 + 12 * u), label, 35 * u, Signs.INK if on else Signs.CREAM, null, HORIZONTAL_ALIGNMENT_CENTER, b.size.x), _set_steering.bind(k == 1))
+	_pair(py + 14 * u, ["Thumb", "Buttons"], " controls", Settings.buttons, _set_buttons); _pair(py + 122 * u, ["Free", "Assisted"], " steering", Settings.assisted, _set_steering)
 	for k in steps.size():
 		for d in [-1, 1]:
 			var id: String = steps[k][1]; var can: bool = Settings.get_level(id) + d == clampi(Settings.get_level(id) + d, 1 if id == "sensitivity" else 0, Settings.STEPS)
-			var b := _button(stage, Rect2(left + wide - (340 if d < 0 else 112) * u, py + (228 + 104 * k) * u, 100 * u, TOUCH * u), steps[k][0] + (" up" if d > 0 else " down"), func(b: Button):
+			var b := _button(stage, Rect2(left + wide - (340 if d < 0 else 112) * u, py + (332 + 104 * k) * u, 100 * u, TOUCH * u), steps[k][0] + (" up" if d > 0 else " down"), func(b: Button):
 				var c := b.size / 2; var ink := Color(Signs.CREAM, 1.0 if can else 0.35); Signs.plate(b, Rect2(c - Vector2(38, 38) * u, Vector2(76, 76) * u), Signs.GREEN_OFF if b.get_draw_mode() == BaseButton.DRAW_PRESSED else Signs.GREEN_DOWN, 14 * u)
 				b.draw_rect(Rect2(c.x - 16 * u, c.y - 3.5 * u, 32 * u, 7 * u), ink)
 				if d > 0: b.draw_rect(Rect2(c.x - 3.5 * u, c.y - 16 * u, 7 * u, 32 * u), ink), _step.bind(id, d))
@@ -240,6 +242,7 @@ func open_settings():
 	if paused: setting = true; build(); _slide_in()
 	else: go("settings")
 func _set_steering(assisted: bool): Settings.assisted = assisted; Settings.save(); build()
+func _set_buttons(yes: bool): Settings.buttons = yes; Settings.save(); build()
 func _step(id: String, d: int): Settings.set_level(id, Settings.get_level(id) + d); build()
 func start():
 	if leaving or game.mode != game.PARKED: return

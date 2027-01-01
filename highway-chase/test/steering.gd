@@ -8,7 +8,7 @@ class Driver extends "res://main.gd":
 	func _suspect(_dt: float): sus.s = me.s + 120
 	func _traffic(_dt: float): pass
 	func _drive(dt: float):
-		if hands != "off":
+		if hands not in ["off", "hold"]:
 			# a driver steers by the angle between the car's nose and a point a second up the road, and by how fast that angle changes
 			var far := maxf(me.v, 10.0) * 1.0; var bow := 0.0
 			for k in 8: bow += road.curvature(me.s + far * k / 8.0) * (8 - k) / 8.0 * far / 8.0   # how far the road turns away up to that point
@@ -47,6 +47,11 @@ func _ready():
 func _modes():
 	g.me.s = 1180; fresh("off"); await wait(4); ok("free: hands off runs wide in a bend", g.wall > 0 and absf(g.me.x) > 4, [g.me.x, g.wall])
 	await wait(20); ok("free: hands off never gets stuck", g.me.v > 12, g.me.v)
+	for hands in ["thumb", "keys"]:   # round one car and back: how long from holding one way until the car moves the other way
+		g.me.s = 400; fresh("off"); g.hands = "hold"; var was: float = [0.5, Steering.KEYS][int(hands == "keys")]; g.thumb.id = 9 if hands == "thumb" else -1; if hands == "keys": g.thumb.pads.on = {0: "right"}
+		g.thumb.steer = was; await wait(0.45); g.thumb.steer = -was; if hands == "keys": g.thumb.pads.on = {0: "left"}
+		var t0: float = g.time; while g.phi > 0 and g.time < t0 + 5: await get_tree().process_frame
+		ok("free: quick change of direction, " + hands, g.time - t0 < 0.6, "%.2f s" % (g.time - t0)); g.thumb.release()
 	Settings.sensitivity = 3; Settings.assisted = true; fresh("off"); await wait(20); ok("assisted: hands off follows the road", g.me.v > 48, [g.off, g.me.v])
 	Settings.sensitivity = 4; Settings.music = 2; Settings.save(); Settings.reset(); Settings.open(); ok("settings are saved", Settings.assisted and Settings.sensitivity == 4 and Settings.music == 2)
 	Settings.reset(); DirAccess.remove_absolute(Settings.path); Settings.open()

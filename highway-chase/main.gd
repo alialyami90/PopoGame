@@ -28,7 +28,7 @@ func _ready():
 		var c := Car.make(kinds[i], Car.PAINTS[(i * 5 + 1) % Car.PAINTS.size()] if kinds[i] != "truck" else ["d8ccb0", "b9c0b4"][i % 2]); c.dir = 1.0 if i < 8 else -1.0
 		add_child(c); traffic.append(c); _respawn(c, me.s + 40 + i * 42 if i < 8 else me.s + 60 + (i - 8) * 75)
 	add_child(gfx); gfx.setup(self, road); _sounds(); road.fill(me.s); set_look(look); _say("CATCH THE SUSPECT", 3.0)
-	var l2 := CanvasLayer.new(); l2.layer = 1; add_child(l2); hud = load("res://hud.gd").new(); hud.g = self; hud.set_anchors_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; l2.add_child(hud); l2.add_child(thumb)
+	var l2 := CanvasLayer.new(); l2.layer = 1; add_child(l2); hud = load("res://hud.gd").new(); hud.g = self; hud.set_anchors_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; l2.add_child(hud); thumb.pads.g = self; l2.add_child(thumb)
 	add_child(power); power.setup(self)
 	_camera(1.0)
 
@@ -110,7 +110,7 @@ func _drive(dt: float):
 		want = (float(_key(KEY_RIGHT, KEY_D)) - float(_key(KEY_LEFT, KEY_A))) * (1.0 if Settings.assisted else Steering.KEYS); brake = _key(KEY_DOWN, KEY_S) or thumb.brake; hand = Input.is_physical_key_pressed(KEY_SPACE) or thumb.slide
 		if thumb.held(): want = thumb.steer
 		var js := Input.get_joy_axis(0, JOY_AXIS_LEFT_X); if absf(js) > 0.15: want = js
-	input_steer = move_toward(input_steer, want, dt * (9.0 if thumb.held() else Steering.KEY_PACE if not Settings.assisted else 4.2 if absf(want) > absf(input_steer) else 6.0)); me.steer = input_steer; braking = brake
+	input_steer = move_toward(input_steer, want, dt * (thumb.pace() if thumb.held() else Steering.KEY_PACE if not Settings.assisted else 4.2 if absf(want) > absf(input_steer) else 6.0)); me.steer = input_steer; braking = brake
 	var top := 55.0; var acc: float = 9.5 * (1.0 - pow(me.v / top, 2)) if not brake else -15.0
 	if hand: acc = -5.0
 	if busted: acc = clampf((min(sus.s - 13 - me.s, 60) * 0.5 + sus.v - me.v) * 2, -12, 6)

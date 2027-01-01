@@ -1,24 +1,29 @@
 class_name Thumb extends Control
 ## One-thumb driving. Press anywhere and a stick appears under the thumb: drag sideways to steer,
 ## pull down to brake, pull down while turning to slide. The car accelerates by itself.
+## With Settings.buttons on, the touches go to the buttons in pads.gd instead.
 const REACH := 105.0       # sideways drag for full lock, on a screen 720 wide (about 1 cm on a phone)
 const PULL := 75.0         # downward pull that starts braking
 const LET_GO := 45.0       # and the point where it stops, lower so it never flickers
 const SLIDE_AT := 0.55     # share of full lock that turns a brake into a slide
 const CREAM := Color(0.95, 0.91, 0.80); const INK := Color(0.08, 0.07, 0.06, 0.55)
 var id := -1; var home := Vector2.ZERO; var now := Vector2.ZERO
-var steer := 0.0; var brake := false; var slide := false
+var pads := Pads.new(); var steer := 0.0; var brake := false; var slide := false
 var font: Font = load("res://fonts/BarlowCondensed-Bold.ttf")
 
-func _ready(): set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
+func _ready(): add_child(pads); set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
 func _notification(what: int): if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]: release()
-func held() -> bool: return id >= 0
-func release(): id = -1; steer = 0.0; brake = false; slide = false
+func held() -> bool: return id >= 0 or pads.way() != 0.0
+func pace() -> float: return 9.0 if id >= 0 else Steering.KEY_PACE   # how fast the wheel follows
+func release(): pads.on.clear(); id = -1; steer = 0.0; brake = false; slide = false
 
+func _pads(): steer = pads.way() * (1.0 if Settings.assisted else Steering.KEYS); slide = pads.sliding(); brake = false
 func press(e: InputEventScreenTouch):
+	if Settings.buttons: pads.press(e); _pads(); return
 	if e.pressed and id < 0: id = e.index; home = e.position; now = e.position
 	elif not e.pressed and e.index == id: release()
 func drag(e: InputEventScreenDrag):
+	if Settings.buttons: pads.drag(e); _pads(); return
 	if e.index != id: return
 	now = e.position
 	home.x = clampf(home.x, now.x - REACH, now.x + REACH)           # the stick follows a long drag, so turning back is instant

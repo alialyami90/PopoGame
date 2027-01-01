@@ -36,6 +36,15 @@ func _ready():
 	while g.time < t0 + 0.45: await get_tree().process_frame; big = max(big, absf(g.me.yaw - g.phi))
 	ok("thumb pull in a turn slides", big > 0.15 and g.thumb.slide and not g.braking, big); await pic("thumb_slide"); drag(c + Vector2(20, 95)); ok("slide holds while countersteering", g.thumb.slide and g.thumb.steer > 0, g.thumb.steer); touch(c, false); await wait(2)
 	touch(c, true, 0); touch(c + Vector2(50, -300), true, 1); drag(c + Vector2(250, -300), 1); ok("second finger is ignored", g.thumb.steer == 0.0, g.thumb.steer); touch(c, false, 1); touch(c, false, 0)
+	# the buttons: left and right side by side, slide on the other side
+	Settings.buttons = true; var pad: Pads = g.thumb.pads; var l := pad.box("left").get_center(); var r := pad.box("right").get_center(); var sl := pad.box("slide").get_center()
+	g.sus.s = g.me.s + 150   # out of the way
+	g.me.x = 0; g.me.yaw = 0; g.phi = 0; x0 = 0.0; touch(l, true); await wait(0.5); ok("left button steers left", g.me.x < -0.1 and g.input_steer < -0.8, [g.me.x, g.input_steer]); drag(r); await wait(0.4); ok("rolling the thumb over steers right", g.input_steer > 0.5, g.input_steer); touch(r, false)
+	touch(l, true, 0); touch(r, true, 1); ok("the newest direction wins", g.thumb.steer > 0); touch(r, false, 1); ok("and lets the first one back in", g.thumb.steer < 0); touch(l, false, 0); ok("letting go centres", not g.thumb.held() and g.thumb.steer == 0.0); await wait(0.5)
+	g.me.x = 2; g.me.yaw = 0; g.phi = 0; touch(l, true, 0); await wait(0.25); touch(sl, true, 1); big = 0.0; t0 = g.time
+	while g.time < t0 + 0.55: await get_tree().process_frame; big = max(big, absf(g.me.yaw - g.phi))
+	ok("slide button with a direction slides", big > 0.15 and not g.braking, big); await pic("buttons"); touch(sl, false, 1); touch(l, false, 0); ok("letting go ends the slide", not g.thumb.slide)
+	touch(Vector2(b.x * 0.4, b.y * 0.5), true); ok("the road above the buttons does nothing", not g.thumb.held() and not g.thumb.slide); touch(Vector2(b.x * 0.4, b.y * 0.5), false); Settings.buttons = false; await wait(1)
 	touch(g.hud.look_box().get_center(), true); touch(g.hud.look_box().get_center(), false); await get_tree().process_frame; ok("look label is tappable", g.look == 1 and not g.thumb.held(), g.look); g.set_look(0)
 	for k in Gfx.LOOKS.size(): key(KEY_L, true); key(KEY_L, false); await get_tree().process_frame
 	ok("look key cycles back", g.look == 0, g.look)
