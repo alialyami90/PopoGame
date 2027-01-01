@@ -17,7 +17,8 @@ const POWERUPS := [
 	{id = "rammer", name = "Front rammer", price = 0, soon = true, about = "A steel bumper, so you can hit hard and take no damage."},
 	{id = "roadblock", name = "Roadblock", price = 0, soon = true, about = "Units close the road ahead of the suspect."}]
 
-const PAY_ARREST := 200
+const PAY_ARREST := 200     # for a one-star suspect; suspects.gd has the others
+const BILL_COINS := 100.0   # dollars of public damage that cost one coin
 const PAY_QUICK := 100      # for an arrest inside QUICK seconds
 const QUICK := 60.0
 const PAY_KM := 20          # paid even when the suspect gets away, so no chase is wasted
@@ -55,14 +56,16 @@ static func count(list: Array) -> int:
 
 static func obtainable(list: Array) -> int: return list.filter(func(e): return not e.has("soon")).size()
 
-static func finish_chase(caught: bool, seconds: float, metres: float) -> Dictionary:
+static func finish_chase(caught: bool, seconds: float, metres: float, more := {}) -> Dictionary:
+	## `more` says who it was and how it went: stars, text, pay, bill, and why it was lost (rules.gd).
 	open()
 	var pay := int(metres / 1000.0 * PAY_KM); var record := false
 	if caught:
-		pay += PAY_ARREST + (PAY_QUICK if seconds < QUICK else 0); arrests += 1; record = best > 0 and seconds < best
+		pay += int(more.get("pay", PAY_ARREST)) + (PAY_QUICK if seconds < QUICK else 0); arrests += 1; record = best > 0 and seconds < best
 		if best == 0 or seconds < best: best = seconds
 	else: escapes += 1
-	coins += pay; last = {caught = caught, seconds = seconds, metres = metres, pay = pay, record = record}; save(); return last
+	var fine := mini(pay, int(more.get("bill", 0.0) / BILL_COINS)); pay -= fine
+	coins += pay; last = {caught = caught, seconds = seconds, metres = metres, pay = pay, record = record, fine = fine}; last.merge(more.duplicate()); last.pay = pay; save(); return last
 
 static func open():
 	if loaded: return

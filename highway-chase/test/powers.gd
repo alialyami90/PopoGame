@@ -34,7 +34,7 @@ func _ready():
 		elif a.begins_with("only="): parts = Array(a.trim_prefix("only=").split(","))
 		elif a.begins_with("pics="): pics = Array(a.trim_prefix("pics=").split(","))
 	if pics: RenderingServer.render_loop_enabled = false
-	g = load("res://main.tscn").instantiate(); add_child(g); g.demo = true; var P: Powerups = g.power; await wait(3)
+	g = load("res://main.tscn").instantiate(); add_child(g); g.demo = true; g.wanted.harm = 1.0; var P: Powerups = g.power; await wait(3)
 	if pics: parts = pics
 	for id in parts: await call("_" + id, P)
 	print("FAILS: %d" % fails); get_tree().quit(fails)

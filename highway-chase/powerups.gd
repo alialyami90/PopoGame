@@ -121,7 +121,7 @@ func pit_hit() -> bool:
 	if armed <= 0 or g.me.s > g.sus.s - 1.0 or absf(off) < 0.45: return false
 	armed = 0.0; slide = Slide.new(); slide.side = signf(off); wrecked = g.damage >= 1.0 - KIT.pit.ends - 0.001; slide.beaten = wrecked; wheel = g.sus.spin
 	g.hit_cd = 0.9; g.phi += slide.side * 0.03; g.me.yaw += slide.side * 0.07; g.me.v = maxf(10.0, minf(g.me.v, g.sus.v + 1.0))
-	g._hurt(minf(KIT.pit.harm, maxf(0.0, 0.95 - g.damage)), 0.6); g.gfx.crash(g.me, g.sus, 0.35); g.snd.chirp2.volume_db = -2.0; g.snd.chirp2.play()
+	g._hurt(minf(KIT.pit.harm, maxf(0.0, 0.95 - g.damage) / g.soft()), 0.6); g.gfx.crash(g.me, g.sus, 0.35); g.snd.chirp2.volume_db = -2.0; g.snd.chirp2.play()
 	if wrecked: g.damage = 1.0; slow_t = 0.7; g.sus.mat.set_shader_parameter("hurt", 1.0)
 	g._say("PIT!", 1.4); return true
 func _slide_look(dt: float):  # lean, wheels, smoke and tyre marks of a car that is sliding
@@ -130,11 +130,11 @@ func _slide_look(dt: float):  # lean, wheels, smoke and tyre marks of a car that
 	if slide == null and not wrecked: return
 	c.roll = lean.x; c.pitch = lean.y; c.body.transform.basis = Basis.from_euler(Vector3(c.pitch, 0, c.roll))
 	var along := c.v * cos(c.yaw) + c.vx * sin(c.yaw); var held := slide == null or (slide.beaten and slide.t > 0.45)
-	if not held: wheel = fmod(wheel + along / Car.SPEC.suspect[2] * dt, TAU)
+	if not held: wheel = fmod(wheel + along / Car.SPEC[c.kind][2] * dt, TAU)
 	c.spin = wheel; for w in c.wheels: w.rotation.x = -wheel
 	if slide == null: return
 	for k in 4:
-		var at := Vector3(-0.84 if k % 2 else 0.84, 0.0, -1.5 if k < 2 else 1.32); var s: float = slide.skid[0 if k < 2 else 1]; var tag := "s%d" % k
+		var at := Vector3(-0.84 if k % 2 else 0.84, 0.0, -Car.SPEC[c.kind][0 if k < 2 else 1]); var s: float = slide.skid[0 if k < 2 else 1]; var tag := "s%d" % k
 		if s > 0.25: g.gfx.skid(tag, c, at, 0.25 + 0.5 * s)
 		else: g.gfx.skid_last.erase(tag)
 		if randf() < dt * 24 * s: g.gfx.puff(c, at + Vector3.UP * 0.15, Color(0.93, 0.92, 0.90, 0.25 + 0.35 * s), 1.3, 1.5, 0.0, 0.8)
@@ -155,7 +155,7 @@ func _make_marks():  # amber brackets on the road that hug the suspect's two rea
 		for bar in [[Vector3(q * 1.50, 0, 2.35), Vector3(0.26, 0.02, 1.9)], [Vector3(q * 1.10, 0, 3.43), Vector3(1.06, 0.02, 0.26)]]: mb.box(Transform3D(Basis(), bar[0]), bar[1])
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(1.0, 0.68, 0.16); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.disable_fog = true
 	var am := ArrayMesh.new(); mb.commit(am, m); var mi := MeshInstance3D.new(); mi.mesh = am; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.position.y = 0.09
-	marks = Node3D.new(); marks.add_child(mi); marks.visible = false; g.sus.add_child(marks)
+	marks = Node3D.new(); marks.add_child(mi); marks.position.z = g.sus.box.y - 2.71; marks.visible = false; g.sus.add_child(marks)
 
 # ---------------------------------------------------------------- police car backup
 func _flash(c: Car, offset: float):  # same rhythm as the player's light bar, out of step with it
@@ -326,8 +326,8 @@ func _flat(dt: float):
 	if not flat: return
 	flat_t += dt; var c: Car = g.sus; var down := smoothstep(0.0, 1.3, flat_t); c.position.y -= 0.075 * down
 	for w in c.wheels: w.get_child(0).scale = Vector3(1.0 + 0.12 * down, 1.0 - 0.21 * down, 1.0 - 0.21 * down)
-	if flat_t < 1.0 and randf() < dt * 30: g.gfx.puff(c, Vector3([-0.95, 0.95].pick_random(), 0.15, [-1.5, 1.32].pick_random()), Color(0.85, 0.84, 0.82, 0.22), 0.5, 0.6, 0.7, 0.3)   # air rushing out
-	if down >= 1.0 and c.v > 12 and randf() < dt * 7: g.gfx.spark(c, Vector3([-0.88, 0.88].pick_random(), 0.06, [-1.5, 1.32].pick_random()), Vector3(0, 0.15, 0.8), 3, 0.5)   # a rim touches now and then
+	if flat_t < 1.0 and randf() < dt * 30: g.gfx.puff(c, Vector3([-0.95, 0.95].pick_random(), 0.15, [-Car.SPEC[c.kind][0], -Car.SPEC[c.kind][1]].pick_random()), Color(0.85, 0.84, 0.82, 0.22), 0.5, 0.6, 0.7, 0.3)   # air rushing out
+	if down >= 1.0 and c.v > 12 and randf() < dt * 7: g.gfx.spark(c, Vector3([-0.88, 0.88].pick_random(), 0.06, [-Car.SPEC[c.kind][0], -Car.SPEC[c.kind][1]].pick_random()), Vector3(0, 0.15, 0.8), 3, 0.5)   # a rim touches now and then
 	if not g.busted and slide == null: c.vx += (sin(g.time * 4.3) + 0.6 * sin(g.time * 7.1)) * 6.0 * dt
 func _fresh_suspect():
 	flat = false; armed = 0.0; slide = null; wrecked = false

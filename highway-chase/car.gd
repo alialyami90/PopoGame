@@ -3,8 +3,10 @@ class_name Car extends Node3D
 
 const SPEC := {  # front axle, rear axle, wheel radius, half length, half track
 	"police": [1.6, -1.5, 0.345, 2.85, 0.84], "sedan": [1.6, -1.5, 0.345, 2.8, 0.84], "wagon": [1.6, -1.5, 0.345, 2.8, 0.84],
-	"suspect": [1.5, -1.32, 0.36, 2.65, 0.85], "pickup": [1.62, -1.45, 0.37, 2.7, 0.84], "truck": [2.25, -1.9, 0.45, 3.4, 0.88]}
-const BOX := {"police": Vector2(0.98, 2.90), "sedan": Vector2(0.98, 2.87), "wagon": Vector2(0.98, 2.87), "suspect": Vector2(0.98, 2.71), "pickup": Vector2(0.97, 2.78), "truck": Vector2(1.12, 3.37)}  # half width and length of the bodywork, measured from the models
+	"suspect": [1.5, -1.32, 0.36, 2.65, 0.85], "pickup": [1.62, -1.45, 0.37, 2.7, 0.84], "truck": [2.25, -1.9, 0.45, 3.4, 0.88],
+	"hatch": [1.25, -1.16, 0.315, 2.12, 0.79], "family": [1.6, -1.5, 0.345, 2.8, 0.84], "outlaw": [1.62, -1.45, 0.40, 2.75, 0.86], "sport": [1.32, -1.26, 0.335, 2.38, 0.86], "armored": [1.42, -1.34, 0.37, 2.6, 0.88]}
+const BOX := {"police": Vector2(0.98, 2.90), "sedan": Vector2(0.98, 2.87), "wagon": Vector2(0.98, 2.87), "suspect": Vector2(0.98, 2.71), "pickup": Vector2(0.97, 2.78), "truck": Vector2(1.12, 3.37),
+	"hatch": Vector2(0.93, 2.14), "family": Vector2(0.98, 2.87), "outlaw": Vector2(0.99, 2.84), "sport": Vector2(1.01, 2.42), "armored": Vector2(1.05, 2.62)}  # half width and length of the bodywork, measured from the models
 const PAINTS := ["b8863a", "7c7f4a", "a88f68", "cfc3a0", "8c4630", "7f98a0", "5b3a30", "7a2f2a", "4e6257", "c8b9a0", "3f4a55", "b56a3a"]
 
 var kind := "sedan"; var s := 0.0; var x := 0.0; var v := 0.0; var vx := 0.0; var yaw := 0.0; var dir := 1.0
@@ -39,7 +41,8 @@ func _build(paint: String):
 	var bl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(2.75, half * 2.35); bl.mesh = pm; bl.material_override = blob_mat; bl.position.y = 0.035; bl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(bl)
 	var ty := 0.78 if kind != "truck" else 0.72; var tx := 0.68 if kind != "truck" else 0.98
 	_glow("tail", Color(1, 0.10, 0.05), 1.3, [Vector3(-tx, ty, half + 0.05), Vector3(tx, ty, half + 0.05)])
-	_glow("head", Color(1, 0.86, 0.62), 1.8, [Vector3(-0.7, 0.70, -half - 0.05), Vector3(0.7, 0.70, -half - 0.05)])
+	var hy: float = {"sport": 0.50, "armored": 0.55, "outlaw": 0.84, "hatch": 0.64}.get(kind, 0.70)
+	_glow("head", Color(1, 0.86, 0.62), 1.8, [Vector3(-0.7, hy, -half - 0.05), Vector3(0.7, hy, -half - 0.05)])
 	if bar.size() == 2:
 		_glow("red", Color(1, 0.07, 0.05), 2.4, [Vector3(0.385, 1.62, 0.42)]); _glow("blue", Color(0.12, 0.25, 1), 2.4, [Vector3(-0.385, 1.62, 0.42)])
 	src.free()
