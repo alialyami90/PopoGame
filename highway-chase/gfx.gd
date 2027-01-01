@@ -130,7 +130,7 @@ func _emit(dt: float, me: Car, sus: Car):
 	smoke_t += dt; air_t += dt; litter_t += dt
 	if smoke_t > 0.028:
 		smoke_t = 0.0; var slip := clampf(absf(me.yaw - g.phi) * 7.0, 0.25, 1.0)
-		if g.sliding: for q in [-0.84, 0.84]: puff(me, Vector3(q, 0.15, 1.6), Color(0.93, 0.92, 0.90, 0.34 + 0.34 * slip), 1.15, 1.25 + slip * 0.7, 0.55, 0.7)
+		if g.sliding or g.audio.squeal > 0.45: for q in [-0.84, 0.84]: puff(me, Vector3(q, 0.15, 1.6), Color(0.93, 0.92, 0.90, 0.34 + 0.34 * slip), 1.15, 1.25 + slip * 0.7, 0.55, 0.7)
 		if absf(sus.steer) > 0.55 and sus.v > 20 and not g.busted: for q in [-0.85, 0.85]: puff(sus, Vector3(q, 0.15, 1.4), Color(0.90, 0.88, 0.85, 0.30), 0.9, 1.1, 0.55, 0.6)
 		if g.damage > 0.45: puff(sus, Vector3(rng.randf_range(-0.4, 0.4), 0.95, -1.5), Color(0.30, 0.29, 0.28, 0.5 * clampf((g.damage - 0.45) * 2.5, 0.25, 1)), 1.5, 1.15, 0.62, 1.8)
 		if g.damage > 0.75 and rng.randf() < 0.3: spark(sus, Vector3(0, 0.25, 2.3), Vector3(0, 0.2, 0.6), 2, 0.6)
