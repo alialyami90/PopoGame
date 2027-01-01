@@ -29,7 +29,7 @@ class QuietLights extends Gfx:  # the police lights stay off while the car is pa
 		for b in me.bar: b.emission_energy_multiplier = 0.0
 		for l in police: l.light_energy = 0.0
 
-static var look_used := 1    # golden hour until the player picks another look in a chase
+static var look_used := -1    # -1 = golden hour, until the player picks another look in a chase
 
 var mode := PARKED; var direct := false; var ui: Control; var screen := "home"
 var launch_t := 0.0; var chase_t := 0.0; var start_s := 0.0; var orbit := 0.0; var swing := 0.0; var dragging := false; var view_from: Transform3D; var view_fov := 40.0; var view_t := 1.0
@@ -46,7 +46,7 @@ func _ready():
 	if direct: mode = CHASE; _begin_count(); return
 	var asked := false
 	for a in OS.get_cmdline_user_args(): if a.begins_with("look="): asked = true
-	if not asked: set_look(look_used)
+	if not asked: set_look(look_used if look_used >= 0 else maxi(0, LOOKS.find_custom(func(l): return l.name == "GOLDEN HOUR")))
 	var d := SPOT - me.s; me.s = SPOT; me.x = PARK_X; me.v = 0; me.last_v = 0; me.steer = 0.55
 	for c in traffic: c.s += d
 	sus.s = me.s + 900; sus.visible = false; _in_chase(false)
