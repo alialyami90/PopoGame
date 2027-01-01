@@ -16,7 +16,7 @@ var cam_x := 0.0; var cam_yaw := 0.0; var cam_back := 8.0; var shake := 0.0; var
 var touched := false; var steer_id := -1; var brake_id := -1; var steer_from := Vector2.ZERO; var steer_now := Vector2.ZERO
 const GONE := Transform3D(Basis(Vector3.RIGHT * 0.001, Vector3.UP * 0.001, Vector3.BACK * 0.001), Vector3(0, -50, 0))
 var puffs: MultiMesh; var puff := []; var puff_i := 0; var puff_t := 0.0; var sparks: CPUParticles3D; var skids: MultiMesh; var skid_i := 0; var caps := []
-var snd := {}; var rng := RandomNumberGenerator.new(); var shots := []; var hud: Control
+var snd := {}; var rng := RandomNumberGenerator.new(); var shots := []; var hud: Control; var power := Powerups.new()
 
 func _ready():
 	rng.seed = 7
@@ -36,6 +36,7 @@ func _ready():
 	_effects(); _sounds(); road.fill(me.s); set_look(look); _say("CATCH THE SUSPECT", 3.0)
 	var layer := CanvasLayer.new(); layer.layer = 0; add_child(layer); var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.material = grade; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; layer.add_child(r)
 	var l2 := CanvasLayer.new(); l2.layer = 1; add_child(l2); hud = load("res://hud.gd").new(); hud.g = self; hud.set_anchors_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; l2.add_child(hud)
+	add_child(power); power.setup(self)
 	_camera(1.0)
 
 func _fit_window():  # on a PC, a phone-shaped window as tall as the screen allows; --resolution still wins
@@ -116,6 +117,7 @@ func _input(e: InputEvent):
 		elif e.physical_keycode == KEY_H: clean = not clean
 	elif e is InputEventScreenTouch:
 		var W := hud.size.x
+		if e.pressed and power.hit(e.position): return
 		if e.pressed:
 			if e.position.x > W - 300 and e.position.y < 54: set_look(look + 1)
 			elif e.position.x > W - 300 and e.position.y < 100: retro = not retro; set_look(look)
@@ -149,7 +151,7 @@ func _process(d: float):
 		for q in puff: q.p -= moved
 	road.update(me.s)
 	me.place(road, dt); sus.place(road, dt); for c in traffic: c.place(road, dt)
-	_fx(dt); _camera(dt); _audio()
+	power.tick(dt); _fx(dt); _camera(dt); _audio()
 	if not shots.is_empty():
 		# screenshot tests only (needs --fixed-fps): skip drawing until just before each capture
 		RenderingServer.render_loop_enabled = time > shots[0] - 0.25
@@ -175,6 +177,7 @@ func _drive(dt: float):
 	var top := 55.0; var acc: float = 9.5 * (1.0 - pow(me.v / top, 2)) if not brake else -15.0
 	if hand: acc = -5.0
 	if busted: acc = clampf((min(sus.s - 13 - me.s, 60) * 0.5 + sus.v - me.v) * 2, -12, 6)
+	acc = power.pace(acc)
 	me.v = max(0.0, me.v + acc * dt - absf(me.yaw - phi) * 9 * dt)
 	# heading swings first, the heavy car's path follows: that lag is the slide
 	var k := road.curvature(me.s); var out := -k * me.v * 0.22; var auth := clampf(me.v / 12, 0, 1) * (0.62 - 0.0055 * me.v)
@@ -190,6 +193,7 @@ func _drive(dt: float):
 	sparks.emitting = scrape and me.v > 10; _vol("scrape", -12.0 if scrape and me.v > 10 else -60.0, dt)
 
 func _suspect(dt: float):
+	if power.suspect(dt): return
 	var gap := sus.s - me.s
 	if busted:
 		bust_t += dt; sus.v = move_toward(sus.v, 0, 9 * dt); var t := 6.9; sus.vx = (t - sus.x) * 1.1 * clampf(sus.v / 8, 0, 1); sus.x += sus.vx * dt; sus.s += sus.v * dt; sus.yaw = lerpf(sus.yaw, 0.16 if sus.v < 12 else sus.vx * 0.05, dt * 3)
@@ -202,6 +206,7 @@ func _suspect(dt: float):
 	if gap < 14 and gap > 4 and fmod(time, 1.3) < dt: sus.lane = _pick_lane(sus, 0 if me.x > sus.x else 2, 40)
 	if not _free(sus, sus.lane, 15, 0): goal = 30
 	if gap < -4: goal = max(goal, me.v + 9) # never lets itself drop behind
+	goal = power.suspect_goal(goal)
 	sus.v += clampf(goal - sus.v, -13 * dt, 10 * dt); var old := sus.vx
 	var tv: float = clampf((Highway.LANES[sus.lane] - sus.x) * 1.9, -8, 8); sus.vx = lerpf(sus.vx, tv, 1 - exp(-3.2 * dt)); sus.x = clampf(sus.x + sus.vx * dt, -5.8, 7.5); sus.s += sus.v * dt
 	sus.steer = clampf((sus.vx - old) / max(dt, 0.001) * 0.035, -1, 1); sus.yaw = lerpf(sus.yaw, sus.vx / max(sus.v, 10) * 1.9 + sus.steer * 0.05, 1 - exp(-7 * dt))
@@ -219,21 +224,23 @@ func _traffic(dt: float):
 			if c.s < me.s - 40: _respawn(c, me.s + rng.randf_range(440, 560))
 
 func _collide(_dt: float):
-	if not busted and absf(sus.s - me.s) < me.half + sus.half and absf(sus.x - me.x) < 1.95:
+	if not busted and absf(sus.s - me.s) < me.half + sus.half and absf(sus.x - me.x) < 1.95 and not power.pit_hit():
 		var rel := absf(me.v - sus.v) + absf(sin(phi) * me.v - sus.vx) * 0.8; var side := signf(sus.x - me.x + 0.001); var behind := sus.s > me.s
 		if absf(sus.x - me.x) > 1.5: sus.vx += side * 4.5; me.x -= side * 0.12; phi -= side * 0.02
 		else: var m := me.v; me.v = min(me.v, sus.v) - 2.5; sus.v = max(sus.v, m) + (2.0 if behind else 0.0); me.s = sus.s - (me.half + sus.half + 0.05) * (1 if behind else -1); sus.vx += rng.randf_range(-4, 4)
-		if hit_cd <= 0: hit_cd = 0.5; damage += 0.09 + clampf(rel * 0.012, 0, 0.16); _bang(0.5 + rel * 0.05, 2); _pop_cap(sus, rng.randi_range(0, 3)); sus.mat.set_shader_parameter("hurt", clampf(damage, 0, 1))
-		if damage >= 1.0: busted = true; bust_t = 0; _say("SUSPECT STOPPED", 4.0)
+		if hit_cd <= 0: hit_cd = 0.5; _hurt(0.09 + clampf(rel * 0.012, 0, 0.16), 0.5 + rel * 0.05)
 	for c in traffic:
 		if c.dir < 0: continue
-		for a in [me, sus]:
+		for a in [me, sus] + power.cars():
 			if absf(c.s - a.s) < c.half + a.half and absf(c.x - a.x) < 1.95:
 				var side := signf(c.x - a.x + 0.001)
 				if absf(c.x - a.x) > 1.5: c.vx += side * 3; a.x -= side * 0.1
 				elif a.s < c.s: var dv: float = a.v - c.v; c.v += max(0, dv) * 0.6; a.v = max(8.0, a.v - max(0, dv) * 0.55 - 1); a.s = c.s - c.half - a.half - 0.05; c.vx += side * 3.5; c.wobble = side * clampf(dv * 0.018, 0, 0.4)
 				if a == me and hit_cd <= 0: hit_cd = 0.4; _bang(0.8, 1); _pop_cap(c, rng.randi_range(0, 3))
 
+func _hurt(d: float, f: float):  # damages the suspect's car by d (1 = wrecked) with a hit of force f
+	damage += d; _bang(f, 2); _pop_cap(sus, rng.randi_range(0, 3)); sus.mat.set_shader_parameter("hurt", clampf(damage, 0, 1))
+	if damage >= 1.0 and not busted: busted = true; bust_t = 0; _say("SUSPECT STOPPED", 4.0)
 func _bang(f: float, n: int):
 	if demo: print("t=%.1f hit damage=%.2f" % [time, damage])
 	shake = min(1.2, shake + f); me.bounce_v += 0.6; var p: AudioStreamPlayer = snd["hit%d" % n]; p.volume_db = -14 + 10 * clampf(f, 0, 1); p.pitch_scale = rng.randf_range(0.85, 1.15); p.play()
