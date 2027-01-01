@@ -4,10 +4,11 @@ class_name Car extends Node3D
 const SPEC := {  # front axle, rear axle, wheel radius, half length, half track
 	"police": [1.6, -1.5, 0.345, 2.85, 0.84], "sedan": [1.6, -1.5, 0.345, 2.8, 0.84], "wagon": [1.6, -1.5, 0.345, 2.8, 0.84],
 	"suspect": [1.5, -1.32, 0.36, 2.65, 0.85], "pickup": [1.62, -1.45, 0.37, 2.7, 0.84], "truck": [2.25, -1.9, 0.45, 3.4, 0.88]}
+const BOX := {"police": Vector2(0.98, 2.90), "sedan": Vector2(0.98, 2.87), "wagon": Vector2(0.98, 2.87), "suspect": Vector2(0.98, 2.71), "pickup": Vector2(0.97, 2.78), "truck": Vector2(1.12, 3.37)}  # half width and length of the bodywork, measured from the models
 const PAINTS := ["b8863a", "7c7f4a", "a88f68", "cfc3a0", "8c4630", "7f98a0", "5b3a30", "7a2f2a", "4e6257", "c8b9a0", "3f4a55", "b56a3a"]
 
 var kind := "sedan"; var s := 0.0; var x := 0.0; var v := 0.0; var vx := 0.0; var yaw := 0.0; var dir := 1.0
-var lane := 1; var cruise := 27.0; var half := 2.8; var wobble := 0.0; var steer := 0.0
+var lane := 1; var cruise := 27.0; var half := 2.8; var wobble := 0.0; var twist := 0.0; var box := Vector2(0.98, 2.8); var mass := 1.0; var loose := false; var steer := 0.0
 var body := Node3D.new(); var wheels: Array[Node3D] = []; var hubs: Array[Node3D] = []; var mat: ShaderMaterial
 var tail_mat := StandardMaterial3D.new(); var head_mat := StandardMaterial3D.new(); var bar: Array[StandardMaterial3D] = []
 var glows := {}; var roll := 0.0; var pitch := 0.0; var bounce := 0.0; var bounce_v := 0.0; var spin := 0.0; var last_v := 0.0
@@ -21,7 +22,7 @@ func _build(paint: String):
 		hub_mat = StandardMaterial3D.new(); hub_mat.albedo_color = Color(0.56, 0.55, 0.52); hub_mat.metallic = 0.85; hub_mat.roughness = 0.3
 		tyre_mat = StandardMaterial3D.new(); tyre_mat.albedo_color = Color(0.045, 0.043, 0.04); tyre_mat.roughness = 0.9
 		blob_mat = StandardMaterial3D.new(); blob_mat.albedo_texture = load("res://textures/blob.png"); blob_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; blob_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var src: Node3D = load("res://models/%s.glb" % kind).instantiate(); var sp: Array = SPEC[kind]; half = sp[3]; add_child(body)
+	var src: Node3D = load("res://models/%s.glb" % kind).instantiate(); var sp: Array = SPEC[kind]; half = sp[3]; box = BOX[kind]; mass = 2.2 if kind == "truck" else 1.0; add_child(body)
 	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/car.gdshader"); mat.set_shader_parameter("albedo_tex", load("res://models/%s_albedo.png" % kind)); mat.set_shader_parameter("mrm_tex", load("res://models/%s_mrm.png" % kind))
 	if paint != "": mat.set_shader_parameter("tint", 1.0); mat.set_shader_parameter("paint", Color(paint))
 	tail_mat.albedo_color = Color(0.36, 0.02, 0.015); tail_mat.roughness = 0.25; tail_mat.emission_enabled = true; tail_mat.emission = Color(1, 0.06, 0.03); tail_mat.emission_energy_multiplier = 0.1
@@ -54,9 +55,11 @@ func glow(n: String, e: float):
 	if not glows.has(n): return
 	var g: Array = glows[n]; g[0].albedo_color = Color(g[2], clampf(e, 0, 1))
 	for q in g[1]: q.visible = e > 0.01
-func lights(dark: float, braking: bool):  # dark 0 = day, 1 = night
+func lights(dark: float, braking: bool):  # dark 0 = full daylight, 1 = night
 	tail_mat.emission_energy_multiplier = 2.6 if braking else 0.12 + 0.9 * dark; glow("tail", (0.75 if braking else 0.42 * dark) * (0.5 + 0.5 * dark)); head_mat.emission_energy_multiplier = 3.0 * dark; glow("head", 0.9 * dark)
 
+func settle(dt: float):  # a knocked car swings round, then its tyres pull it straight again
+	twist += (-wobble * 16.0 - twist * 4.5) * dt; wobble = clampf(wobble + twist * dt, -0.7, 0.7)
 func place(road: Highway, dt: float):
 	## Moves the model to match its state, with soft 1970s suspension.
 	var acc: float = clampf((v - last_v) / max(dt, 0.001), -14, 9); last_v = v

@@ -3,7 +3,6 @@ class_name Gfx extends Node3D
 ## the finishing pass. main.gd calls setup(), apply() on a look change, and step() once a frame after the camera has moved.
 
 const LOOKS := [
-	{name = "BLEACHED DAY", top = "4f7f9f", mid = "9fbac2", hor = "ddd6c1", ground = "8d8674", fog = "cfcab8", sun = "ffeccb", sun_e = 1.45, sun_rot = Vector3(-38, 42, 0), sun_size = 0.9994, amb_e = 0.50, fog_b = 45.0, fog_e = 620.0, scatter = 0.10, cloud = "f6efdd", shade = "a9b0ae", cloud_a = 0.9, near = "a8a594", far = "b9b6a5", lit = 0.0, dark = 0.0, glow = 0.35, bloom = 0.35, shafts = 0.0, wet = 0.0, gloss = 0.35, mirage = 0.85, wall = "a39a86", sat = 0.86, con = 1.20, sh = Vector3(0.018, 0.026, 0.030), hi = Vector3(1.015, 1.0, 0.955), road = "dedfe0", stars = 0.0, smoke_sky = "9aa0a0", smoke_sun = "fff0d6"},
 	{name = "GOLDEN HOUR", top = "4d6285", mid = "c48f72", hor = "f2ae68", ground = "59473c", fog = "d8965c", sun = "ffa552", sun_e = 2.3, sun_rot = Vector3(-9, 173, 0), sun_size = 0.99935, amb_e = 0.75, fog_b = 20.0, fog_e = 470.0, scatter = 0.20, cloud = "ffb48a", shade = "7c6878", cloud_a = 1.0, near = "8a6a5c", far = "b08568", lit = 0.5, dark = 0.45, glow = 1.0, bloom = 0.30, shafts = 0.55, wet = 0.22, gloss = 1.0, mirage = 0.0, wall = "5d4438", sat = 0.90, con = 1.06, sh = Vector3(0.030, 0.022, 0.034), hi = Vector3(1.04, 0.99, 0.90), road = "fff0e0", stars = 0.0, smoke_sky = "7d7078", smoke_sun = "ffb878"},
 	{name = "NIGHT SHIFT", top = "0a1626", mid = "16283a", hor = "54423a", ground = "15151a", fog = "2b2a2e", sun = "8fb0dc", sun_e = 0.30, sun_rot = Vector3(-30, 196, 0), sun_size = 0.99990, amb_e = 2.6, fog_b = 20.0, fog_e = 430.0, scatter = 0.0, cloud = "4a4a52", shade = "1c222b", cloud_a = 0.75, near = "10151a", far = "1e2226", lit = 1.0, dark = 1.0, glow = 0.35, bloom = 0.9, shafts = 0.0, wet = 1.0, gloss = 0.0, mirage = 0.0, wall = "141619", sat = 0.95, con = 1.06, sh = Vector3(0.010, 0.017, 0.028), hi = Vector3(1.03, 1.0, 0.94), road = "e6dccf", stars = 1.0, smoke_sky = "39424f", smoke_sun = "6c6a68"}]
 
@@ -43,7 +42,8 @@ func _world():
 	env.glow_enabled = true; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN; env.glow_hdr_threshold = 1.0; env.glow_hdr_scale = 1.6; env.glow_hdr_luminance_cap = 6.0
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_sky_affect = 0.0; env.fog_depth_curve = 0.9; env.fog_density = 1.0
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
-	sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_max_distance = 72; sun.directional_shadow_split_1 = 0.22; sun.directional_shadow_blend_splits = false; sun.directional_shadow_fade_start = 0.8; sun.shadow_bias = 0.05; sun.shadow_blur = 1.3; sun.shadow_normal_bias = 2.2; add_child(sun)
+	# pancake_size is how far towards the sun things can stand and still cast: too short, and building shadows stop dead a few metres ahead of the car
+	sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; sun.directional_shadow_max_distance = 320; sun.directional_shadow_split_1 = 0.075; sun.directional_shadow_split_2 = 0.16; sun.directional_shadow_split_3 = 0.40; sun.directional_shadow_pancake_size = 260.0; sun.directional_shadow_blend_splits = false; sun.directional_shadow_fade_start = 0.8; sun.shadow_bias = 0.02; sun.shadow_blur = 1.3; sun.shadow_normal_bias = 2.2; add_child(sun)
 	grade.shader = load("res://shaders/grade.gdshader")
 	if OS.has_feature("mobile"): get_viewport().scaling_3d_scale = 0.85
 
@@ -228,5 +228,5 @@ func _pace(dt: float):  # phones differ a lot: if this one can't hold 50 frames 
 	match level:
 		1: vp.scaling_3d_scale = 0.72
 		2: grade.set_shader_parameter("rich", false)
-		3: vp.scaling_3d_scale = 0.6; sun.directional_shadow_max_distance = 45
+		3: vp.scaling_3d_scale = 0.6; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_max_distance = 110; sun.directional_shadow_split_1 = 0.16
 		4: env.glow_enabled = false; vp.msaa_3d = Viewport.MSAA_DISABLED

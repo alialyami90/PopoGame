@@ -1,6 +1,6 @@
 class_name Powerups extends Node3D
 ## The player's power-ups in a chase: PIT maneuver, police car backup, helicopter, spikes.
-## main.gd owns one of these as `power` and calls tick(), suspect(), suspect_goal(), pace(), pit_hit(), cars() and hit().
+## main.gd owns one of these as `power` and calls move(), tick(), suspect(), suspect_goal(), pace(), pit_hit(), cars() and hit().
 ## Everything keeps its place in road coordinates, so the road can be rebased at any time.
 
 const KIT := {  # wait = seconds before it can be used again, harm = share of the suspect's car it takes off per hit
@@ -65,6 +65,8 @@ func use(id: String) -> bool:
 	return true
 func _play(n: String): if shots.has(n): shots[n].play()
 
+func move(dt: float):  # before the collisions, so the backup car touches the others like any car
+	if unit and g.hud.visible: _unit(dt)
 func tick(dt: float):
 	if not g.hud.visible: return
 	for id in cool: if not busy(id): cool[id] = maxf(0.0, cool[id] - dt)
@@ -73,7 +75,7 @@ func tick(dt: float):
 	if was_busted and not g.busted: _fresh_suspect()
 	was_busted = g.busted
 	_pit(dt)
-	if unit: _unit(dt)
+	if unit: unit.place(g.road, dt); _flash(unit, 0.37)
 	if heli: _heli(dt)
 	if not strip_st.is_empty(): _strip(dt)
 	_flat(dt); _slide_look(dt)
@@ -181,8 +183,8 @@ func _unit(dt: float):
 			if not g._free(u, u.lane, 12, 0) and gap > 14: goal = minf(goal, 30)
 		"slam":
 			goal = sus.v + clampf(gap * 3, -8, 8); tx = sus.x; quick = 5.5
-			if absf(u.x - sus.x) < 2.0:
-				st.hits += 1; st.phase = "off"; st.t = 0.0; sus.vx -= st.side * 6.5; u.vx = st.side * 5.5; u.wobble = -st.side * 0.06; u.bounce_v += 0.5
+			if absf(u.x - sus.x) < Contact.reach(u, Vector2.RIGHT) + Contact.reach(sus, Vector2.RIGHT) + 0.1:
+				st.hits += 1; st.phase = "off"; st.t = 0.0; sus.vx -= st.side * 6.5; u.vx = st.side * 5.5; u.twist = -st.side * 0.6; u.bounce_v += 0.5
 				g._hurt(KIT.backup.harm, 0.35)
 		"off":
 			goal = sus.v + clampf(gap * 3, -8, 8); tx = sus.x + st.side * 3.0
@@ -198,8 +200,10 @@ func _unit(dt: float):
 		if absf(u.x - me.x) > 1.0: var push := signf(u.x - me.x); u.x = me.x + push * 1.95; u.vx = maxf(0.0, u.vx * push) * push
 		elif u.s < me.s: u.s = me.s - 5.6; u.v = minf(u.v, me.v)
 		else: u.x = clampf(u.x + signf(u.x - me.x + 0.001) * 6 * dt, -5.7, 7.5)
-	u.steer = clampf((u.vx - old) / maxf(dt, 0.001) * 0.03, -1, 1); u.yaw = lerpf(u.yaw, u.vx / maxf(u.v, 10) * 1.7, 1 - exp(-8 * dt)); u.wobble = lerpf(u.wobble, 0, dt * 3)
-	u.place(g.road, dt); _flash(u, 0.37)
+	u.steer = clampf((u.vx - old) / maxf(dt, 0.001) * 0.03, -1, 1); u.yaw = lerpf(u.yaw, u.vx / maxf(u.v, 10) * 1.7, 1 - exp(-8 * dt)); u.settle(dt)
+	for o in [sus, me]:  # it gives way to both, so the cars touch but never overlap
+		var touch := Contact.touch(u, o)
+		if not touch.is_empty(): u.x -= touch.n.x * touch.depth; u.s -= touch.n.y * touch.depth
 
 # ---------------------------------------------------------------- helicopter
 func _call_heli():
@@ -306,7 +310,7 @@ func _strip(dt: float):
 		"wait": if sus.s > st.s - 95 or g.me.s > st.s - 95: st.phase = "out"; st.t = 0.0
 		"out":
 			st.off = STRIP_W * pow(1.0 - clampf(st.t / 0.6, 0, 1), 2)
-			for c in g.traffic: if c.dir > 0 and absf(c.s + 1.5 - st.s) < c.v * dt + 0.1: c.wobble = 0.12; c.v *= 0.8
+			for c in g.traffic: if c.dir > 0 and absf(c.s + 1.5 - st.s) < c.v * dt + 0.1: c.twist = 0.8; c.v *= 0.8
 			if not flat and sus.s + 1.5 >= st.s and sus.s - st.s < 20 and not g.busted and not wrecked: _burst()
 			if sus.s - 2.5 >= st.s: st.phase = "back"; st.t = 0.0
 		"back": st.off = STRIP_W * pow(clampf((st.t - 0.15) / 0.8, 0, 1), 2)   # dragged off the road by its rope, in one piece

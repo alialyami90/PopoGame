@@ -35,15 +35,18 @@ func _ready():
 	ok("thumb pull in a turn slides", big > 0.15 and g.thumb.slide and not g.braking, big); await pic("thumb_slide"); drag(c + Vector2(20, 95)); ok("slide holds while countersteering", g.thumb.slide and g.thumb.steer > 0, g.thumb.steer); touch(c, false); await wait(2)
 	touch(c, true, 0); touch(c + Vector2(50, -300), true, 1); drag(c + Vector2(250, -300), 1); ok("second finger is ignored", g.thumb.steer == 0.0, g.thumb.steer); touch(c, false, 1); touch(c, false, 0)
 	touch(g.hud.look_box().get_center(), true); touch(g.hud.look_box().get_center(), false); await get_tree().process_frame; ok("look label is tappable", g.look == 1 and not g.thumb.held(), g.look); g.set_look(0)
-	for k in 3: key(KEY_L, true); key(KEY_L, false); await get_tree().process_frame
+	for k in Gfx.LOOKS.size(): key(KEY_L, true); key(KEY_L, false); await get_tree().process_frame
 	ok("look key cycles back", g.look == 0, g.look)
-	await wait(25); ok("hands off stays on the road", g.me.x >= -5.76 and g.me.x <= 7.56, g.me.x)
-	g.demo = true; var caught := 0; var was := false; var far := 0.0; var bad := 0; t0 = g.time; var lo := 99.0; var chunks_min := 99
+	await wait(25); ok("hands off stays on the road", absf(Contact.wall(g.me)) < 0.05, g.me.x)
+	g.demo = true; var caught := 0; var was := false; var far := 0.0; var bad := 0; t0 = g.time; var lo := 99.0; var chunks_min := 99; var deep := 0.0; var dug := 0.0; var cars: Array = [g.me, g.sus] + g.traffic.filter(func(c): return c.dir > 0)
 	while g.time < t0 + 400:
 		await get_tree().process_frame
 		if g.busted and not was: caught += 1; print("  caught at %.0f s" % (g.time - t0))
 		was = g.busted; far = max(far, g.sus.s - g.me.s); if not g.busted: lo = min(lo, g.sus.s - g.me.s)
 		if is_nan(g.me.x) or g.me.position.y < -20 or absf(g.me.x) > 8: bad += 1
+		for i in cars.size():
+			dug = maxf(dug, absf(Contact.wall(cars[i])))
+			for j in range(i + 1, cars.size()): deep = maxf(deep, Contact.touch(cars[i], cars[j]).get("depth", 0.0))
 		chunks_min = min(chunks_min, g.road.chunks.size())
-	ok("autopilot can catch suspects", caught >= 1, caught); ok("no broken positions over 400 s", bad == 0, bad); ok("suspect never falls behind or vanishes", lo > -60 and far < 420, [lo, far]); ok("road always built ahead", chunks_min >= 9, chunks_min); ok("nodes are cleaned up", get_tree().get_node_count() < 900, get_tree().get_node_count())
+	ok("autopilot can catch suspects", caught >= 1, caught); ok("no broken positions over 400 s", bad == 0, bad); ok("cars never sink into each other", deep < 0.25, deep); ok("cars never sink into the barriers", dug < 0.10, dug); ok("suspect never falls behind or vanishes", lo > -60 and far < 420, [lo, far]); ok("road always built ahead", chunks_min >= 9, chunks_min); ok("nodes are cleaned up", get_tree().get_node_count() < 900, get_tree().get_node_count())
 	print("distance driven %.1f km" % (g.me.s / 1000)); print("FAILS: %d" % fails); get_tree().quit(fails)

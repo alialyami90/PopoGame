@@ -2,7 +2,7 @@ extends Node
 ## Uses every power-up in the real game with fake touches and keys, and checks what it does to the suspect.
 ## Run: godot --headless --fixed-fps 60 res://test/powers.tscn
 ## Only some parts, for running them side by side: add "-- only=pit,backup,helicopter,spikes,edges,long"
-## Pictures, with a display: add "-- pics" (all) or "-- pics=pit,spikes", and "look=0..2"
+## Pictures, with a display: add "-- pics" (all) or "-- pics=pit,spikes", and "look=0..1"
 const DT := 1.0 / 60.0
 var g; var fails := 0; var pics := []; var parts := Powerups.KIT.keys() + ["edges", "long"]
 func ok(n: String, c: bool, v = ""): print(("PASS " if c else "FAIL ") + n + "  " + str(v)); fails += 0 if c else 1
