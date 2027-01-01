@@ -43,6 +43,7 @@ func _button(to: Node, r: Rect2, spoken: String, paint: Callable, press: Callabl
 	b.draw.connect(func():
 		paint.call(b)
 		if b.has_focus(true): Signs.ring(b, Rect2(Vector2.ZERO, b.size).grow(5 * u), Signs.CREAM, 28 * u, 4 * u))
+	b.pressed.connect(Music.tap)   # press may ask for another sound instead
 	if press.is_valid(): b.pressed.connect(press)
 	to.add_child(b); return b
 func _board(r: Rect2, paint: Callable) -> Control:
@@ -230,37 +231,39 @@ func _paint_pause(b: Button):
 
 # ---------------------------------------------------------------- actions
 func _choose(id: String):
-	pick = id
+	pick = id; Music.tap("pick")
 	if game.screen == "car": game.wear(id)
 	build()
 func _use():
-	if game.screen == "car": Profile.car = pick; game.flash = 1.1
+	if game.screen == "car": Profile.car = pick; game.flash = 1.1; Music.tap("equip")
 	Profile.save(); build()
 func _unlock():
 	var list: Array = {car = Profile.CARS, powerups = Profile.POWERUPS}[game.screen]
 	if not Profile.buy(Profile.find(list, pick)): return
 	if game.screen != "powerups": _use()   # a new car goes straight into use
 	else: game.flash = 1.1; build()
+	Music.tap("unlock")
 func open_settings():
 	if paused: setting = true; build(); _slide_in()
 	else: go("settings")
-func _set_steering(assisted: bool): Settings.assisted = assisted; Settings.save(); build()
-func _set_buttons(yes: bool): Settings.buttons = yes; Settings.save(); build()
+func _set_steering(assisted: bool): Settings.assisted = assisted; Settings.save(); Music.tap("pick"); build()
+func _set_buttons(yes: bool): Settings.buttons = yes; Settings.save(); Music.tap("pick"); build()
 func _step(id: String, d: int): Settings.set_level(id, Settings.get_level(id) + d); build()
 func start():
 	if leaving or game.mode != game.PARKED: return
-	leaving = true; for c in stage.get_children(): if c is Button: c.disabled = true
+	Music.tap("start"); leaving = true; for c in stage.get_children(): if c is Button: c.disabled = true
 	var t := create_tween().set_parallel().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN)
 	t.tween_property(stage, "position:y", size.y * 0.6, 0.26); t.tween_property(head, "position:x", -size.x, 0.26); t.tween_property(purse, "modulate:a", 0.0, 0.16)
 	for s in [shade_top, shade_low]: t.tween_property(s, "modulate:a", 0.0, 0.26)
 	t.chain().tween_callback(func(): stage.position.y = 0; head.position.x = 0; leaving = false; game.start_chase(); build(); for s in [shade_top, shade_low]: s.modulate.a = 1.0)
 func pause():
 	if paused or game.mode != game.CHASE: return
-	paused = true; game._in_chase(false); get_tree().paused = true; build(); _slide_in()
-func resume(): paused = false; get_tree().paused = false; game._in_chase(true); build()
+	Music.tap("pause"); paused = true; game._in_chase(false); get_tree().paused = true; build(); _slide_in()
+func resume(): Music.tap("resume"); paused = false; get_tree().paused = false; game._in_chase(true); build()
 func give_up(): paused = false; game.abandon()
 func back():  # the Android back button, Esc and the back sign
 	if leaving: return
+	Music.tap("back")
 	if setting and paused: setting = false; build(); _slide_in()
 	elif paused: resume()
 	elif game.mode == game.CHASE: pause()
@@ -279,4 +282,4 @@ func _gui_input(e: InputEvent):  # drag on the scene to turn the car
 func _process(dt: float):
 	mouse_filter = MOUSE_FILTER_STOP if game.mode == game.PARKED or paused else MOUSE_FILTER_IGNORE
 	pause_button.visible = game.mode == game.CHASE and not paused and not leaving
-	if absf(coins_shown - Profile.coins) > 0.5 and veil.color.a < 0.3: coins_shown = move_toward(coins_shown, Profile.coins, dt * maxf(120, absf(coins_shown - Profile.coins) * 3)); purse.queue_redraw()
+	if absf(coins_shown - Profile.coins) > 0.5 and veil.color.a < 0.3: coins_shown = move_toward(coins_shown, Profile.coins, dt * maxf(120, absf(coins_shown - Profile.coins) * 3)); purse.queue_redraw(); Music.count(dt)

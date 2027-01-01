@@ -42,7 +42,7 @@ func _init():
 func _ready():
 	Profile.open(); super()
 	wear(Profile.car)
-	if direct: mode = CHASE; _begin_count(); return
+	if direct: mode = CHASE; _begin_count(); Music.chase(LOOKS[look].dark > 0.3); return
 	var asked := false
 	for a in OS.get_cmdline_user_args(): if a.begins_with("look="): asked = true
 	if not asked: set_look(look_used if look_used >= 0 else maxi(0, LOOKS.find_custom(func(l): return l.name == "GOLDEN HOUR")))
@@ -50,8 +50,9 @@ func _ready():
 	for c in traffic: c.s += d
 	sus.s = me.s + 900; sus.visible = false; _in_chase(false)
 	var layer := CanvasLayer.new(); layer.layer = 2; add_child(layer); ui = load("res://menu/menu_ui.gd").new(); ui.game = self; layer.add_child(ui)
-	fill.omni_range = 9; fill.light_color = Color("ffe2bd"); fill.light_specular = 0.2; add_child(fill); AudioServer.set_bus_volume_db(0, -80.0); _camera(0.0)
+	fill.omni_range = 9; fill.light_color = Color("ffe2bd"); fill.light_specular = 0.2; add_child(fill); _hush(-80.0); _camera(0.0); Music.menu()
 	var warm := Warmup.new(); add_child(warm); warm.run(self)
+func _hush(db: float): AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Game"), db)   # the car sounds, not the music
 
 func _in_chase(on: bool):
 	hud.visible = on
@@ -65,7 +66,7 @@ func wear(id: String):
 # ---------------------------------------------------------------- from menu to chase and back
 func start_chase():
 	if mode != PARKED: return
-	mode = LAUNCH; launch_t = 0.0; gfx.set("off", false); wear(Profile.car); me.steer = 0
+	Music.chase(LOOKS[look].dark > 0.3); mode = LAUNCH; launch_t = 0.0; gfx.set("off", false); wear(Profile.car); me.steer = 0
 	# the cut to the new camera hides this: clear the lanes, and bring the suspect up from behind
 	var n := 0
 	for c in traffic: if c.dir > 0 and c.s < me.s + 150: _respawn(c, me.s + 170 + n * 46); n += 1
@@ -75,6 +76,8 @@ func _whom() -> Dictionary: var w := Suspects.asked(); return w if not w.is_empt
 func _begin_count(): chase_t = 0.0; start_s = me.s; if not direct: rules.start()
 func finish(caught: bool):
 	if ended: return
+	if caught: Music.win()
+	else: Music.lose()
 	ended = true; mode = OVER; Profile.finish_chase(caught, chase_t, me.s - start_s, {stars = wanted.stars, text = wanted.text, pay = wanted.pay, bill = rules.bill, why = rules.over}); _leave()
 func abandon():
 	if ended: return
@@ -90,8 +93,12 @@ func _process(d: float):
 			mode = CHASE; _in_chase(true); _begin_count(); time = maxf(time, 0.0)
 			if road is LongRoad: road.back = 1
 	super(d)
+	if mode == CHASE:
+		if busted: Music.win()   # the moment the chase is decided, before the result comes up
+		elif rules.over != "": Music.lose()
+		else: Music.follow(sus.s - me.s, damage, wanted.stars)
 	if direct: return
-	AudioServer.set_bus_volume_db(0, lerpf(-80.0, 0.0, clampf(launch_t * 2.5, 0, 1) ** 0.3) if mode != PARKED else -80.0)
+	_hush(lerpf(-80.0, 0.0, clampf(launch_t * 2.5, 0, 1) ** 0.3) if mode != PARKED else -80.0)
 	if mode == CHASE:
 		if not busted and not power.wrecked and rules.over == "": chase_t += dt   # a PIT that ends the chase takes a few seconds to come to rest
 		if busted and bust_t > 3.0: finish(true)

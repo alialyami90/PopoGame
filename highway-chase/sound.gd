@@ -15,10 +15,12 @@ var bend := 0.0  # how fast the road turns under the car, set by steering.gd; ph
 var _v := -1.0; var _phi := 0.0; var _acc := 0.0; var _lat := 0.0; var _shift := 0.0; var _chirp_cd := 0.0; var _sus_rpm := 4000.0; var _yelp := false; var _siren_t := 0.0; var _t := 0.0
 
 func setup(suspect: Node3D):
+	Music.groups()
 	for b in ["Engine", "Tyres", "World"]:
-		if AudioServer.get_bus_index(b) < 0: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
+		if AudioServer.get_bus_index(b) < 0: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b); AudioServer.set_bus_send(AudioServer.bus_count - 1, "Game")
 	_muffle.cutoff_hz = 9000; _muffle.resonance = 0.3; _only_effect("Engine", _muffle)
-	var lim := AudioEffectHardLimiter.new(); lim.ceiling_db = -1.0; lim.release = 0.15; _only_effect("Master", lim)
+	var lim := AudioEffectHardLimiter.new(); lim.ceiling_db = -1.0; lim.release = 0.15
+	if AudioServer.get_bus_effect_count(0) == 0: _only_effect("Master", lim)
 	for r in V8: _v8.append(_loop("v8_%d" % r, "Engine"))
 	for r in FLAT4: _flat4.append(_loop("flat4_%d" % r, "World", suspect, 11.0, 190.0))
 	for n in ["squeal", "skid", "scrape"]: _loop(n, "Tyres")
