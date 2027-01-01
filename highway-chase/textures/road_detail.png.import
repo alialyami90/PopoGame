@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bgqe5lgv6of3b"
-path="res://.godot/imported/officer_vega.png-32cb46eae89504d6102e92b72a1985a0.ctex"
+uid="uid://chn7uwcw3m7tu"
+path="res://.godot/imported/road_detail.png-c21f18439188c7b67a1d7ee917e2bf32.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://menu/thumbs/officer_vega.png"
-dest_files=["res://.godot/imported/officer_vega.png-32cb46eae89504d6102e92b72a1985a0.ctex"]
+source_file="res://textures/road_detail.png"
+dest_files=["res://.godot/imported/road_detail.png-c21f18439188c7b67a1d7ee917e2bf32.ctex"]
 
 [params]
 

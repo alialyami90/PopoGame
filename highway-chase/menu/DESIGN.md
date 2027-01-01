@@ -1,6 +1,6 @@
 # Menu design
 
-The menu is made of American road signs laid over the live game: the player's own car and officer waiting on the shoulder while traffic passes.
+The menu is made of American road signs laid over the live game: the player's own car waiting on the shoulder while traffic passes.
 It should read in one glance and work with one thumb.
 
 ## Rules

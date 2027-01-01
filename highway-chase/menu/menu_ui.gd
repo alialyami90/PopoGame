@@ -11,7 +11,7 @@ var pick := ""; var coins_shown := 0.0; var paused := false; var leaving := fals
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS; set_anchors_and_offsets_preset(PRESET_FULL_RECT); get_tree().quit_on_go_back = false
 	for s in [[shade_top, Vector2(0, 0), Vector2(0, 1)], [shade_low, Vector2(0, 1), Vector2(0, 0)]]:
-		var g := Gradient.new(); g.set_color(0, Color(0.07, 0.05, 0.05, 0.52)); g.set_color(1, Color(0.07, 0.05, 0.05, 0.0)); var t := GradientTexture2D.new(); t.gradient = g; t.fill_from = s[1]; t.fill_to = s[2]; t.width = 4; t.height = 128; s[0].texture = t; s[0].stretch_mode = TextureRect.STRETCH_SCALE; s[0].expand_mode = TextureRect.EXPAND_IGNORE_SIZE; s[0].mouse_filter = MOUSE_FILTER_IGNORE; add_child(s[0])
+		var g := Gradient.new(); g.set_color(0, Color(0.07, 0.05, 0.05, 0.60)); g.set_color(1, Color(0.07, 0.05, 0.05, 0.0)); var t := GradientTexture2D.new(); t.gradient = g; t.fill_from = s[1]; t.fill_to = s[2]; t.width = 4; t.height = 128; s[0].texture = t; s[0].stretch_mode = TextureRect.STRETCH_SCALE; s[0].expand_mode = TextureRect.EXPAND_IGNORE_SIZE; s[0].mouse_filter = MOUSE_FILTER_IGNORE; add_child(s[0])
 	for c in [head, purse, stage]: c.mouse_filter = MOUSE_FILTER_IGNORE; add_child(c)
 	head.draw.connect(_draw_head); purse.draw.connect(_draw_purse)
 	pause_button = _button(self, Rect2(), "Pause", _paint_pause, pause); pause_button.visible = false
@@ -31,7 +31,7 @@ func _layout():
 	if size.x < 1: return
 	u = minf(size.x / 720.0, size.y / 1180.0); wide = (720 - GUTTER * 2) * u; left = (size.x - wide) / 2
 	for c in [head, purse, stage, veil]: c.size = size
-	shade_top.size = Vector2(size.x, size.y * 0.40); shade_low.size = Vector2(size.x, size.y * 0.45); shade_low.position.y = size.y * 0.55
+	shade_top.size = Vector2(size.x, size.y * 0.46); shade_low.size = Vector2(size.x, size.y * 0.45); shade_low.position.y = size.y * 0.55
 	var b := Rect2(size.x - 112 * u, _top() - 8 * u, 104 * u, 104 * u)
 	if game.hud.has_method("pause_box"): b = game.hud.pause_box()
 	pause_button.position = b.position; pause_button.size = b.size; build()
@@ -70,8 +70,8 @@ static func commas(n: int) -> String:
 
 # ---------------------------------------------------------------- screens
 func go(n: String):
-	pick = {home = "", car = Profile.car, officer = Profile.officer, powerups = "pit"}[n]; game.show_screen(n)
-	if n == "home": game.wear(Profile.car); game.cast(Profile.officer); Profile.last = {}
+	pick = {home = "", car = Profile.car, powerups = "pit"}[n]; game.show_screen(n)
+	if n == "home": game.wear(Profile.car); Profile.last = {}
 	build(); _slide_in()
 func _slide_in():
 	stage.position.y = 90 * u; stage.modulate.a = 0.0; var t := create_tween().set_parallel(); t.tween_property(stage, "position:y", 0.0, 0.34).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT); t.tween_property(stage, "modulate:a", 1.0, 0.12)
@@ -84,15 +84,14 @@ func build():
 	elif game.mode == game.PARKED:
 		match game.screen:
 			"home": _build_home()
-			"car": _build_choice(Profile.CARS, "car_", 5)
-			"officer": _build_choice(Profile.OFFICERS, "officer_", 4)
+			"car": _build_car()
 			"powerups": _build_powerups()
 
 func _build_home():
-	var h := 138 * u; var y := size.y - _bottom() - h; var row := TOUCH * u; var ph := row * 3 + 28 * u; var py := y - 20 * u - ph
+	var h := 138 * u; var y := size.y - _bottom() - h; var row := TOUCH * u; var ph := row * 2 + 28 * u; var py := y - 20 * u - ph
 	_board(Rect2(left, py, wide, ph), func(c: Control):
 		Signs.board(c, Rect2(Vector2.ZERO, c.size), Signs.GREEN, Signs.CREAM, u)
-		for k in [1, 2]: c.draw_rect(Rect2(30 * u, 14 * u + row * k - u, c.size.x - 60 * u, 2 * u), Color(Signs.CREAM, 0.28)))
+		c.draw_rect(Rect2(30 * u, 14 * u + row - u, c.size.x - 60 * u, 2 * u), Color(Signs.CREAM, 0.28)))
 	# the stats hang on top as the small tab an exit number gets
 	var facts := []
 	if Profile.arrests + Profile.escapes == 0: facts = [["", "No arrests yet"]]
@@ -108,8 +107,8 @@ func _build_home():
 			if f[0] != "": Signs.text(c, Vector2(x, 48 * u), f[0], zb, Signs.CREAM, Signs.number_font); x += Signs.width(f[0], zb, Signs.number_font) + 9 * u
 			Signs.text(c, Vector2(x, 47 * u), f[1], zs, Signs.CREAM, Signs.text_font); x += Signs.width(f[1], zs, Signs.text_font) + 30 * u)
 	stage.move_child(tab, 0)
-	var rows := [["Car", Profile.find(Profile.CARS, Profile.car).name, "car", Profile.CARS], ["Officer", Profile.find(Profile.OFFICERS, Profile.officer).name, "officer", Profile.OFFICERS], ["Power-ups", "%d of %d" % [Profile.count(Profile.POWERUPS), Profile.obtainable(Profile.POWERUPS)], "powerups", Profile.POWERUPS]]
-	for k in 3:
+	var rows := [["Car", Profile.find(Profile.CARS, Profile.car).name, "car", Profile.CARS], ["Power-ups", "%d of %d" % [Profile.count(Profile.POWERUPS), Profile.obtainable(Profile.POWERUPS)], "powerups", Profile.POWERUPS]]
+	for k in rows.size():
 		var r: Array = rows[k]; var news: bool = r[3].any(func(e): return Profile.can_buy(e))
 		_button(stage, Rect2(left + 12 * u, py + 14 * u + row * k, wide - 24 * u, row), "%s, %s%s" % [r[0], r[1], ", something new to unlock" if news else ""], func(b: Button):
 			if b.get_draw_mode() == BaseButton.DRAW_PRESSED: Signs.plate(b, Rect2(Vector2.ZERO, b.size).grow(-4 * u), Signs.GREEN_DOWN, 14 * u)
@@ -119,21 +118,21 @@ func _build_home():
 	_action(Rect2(left, y, wide, h), "Start chase" if Profile.last.is_empty() else "Next chase", start).grab_focus(true)
 
 func _state(e: Dictionary) -> String: return "soon" if e.has("soon") else "owned" if Profile.has(e.id) else "locked"
-func _build_choice(list: Array, prefix: String, across: int):
-	var h := 122 * u; var y := size.y - _bottom() - h; var chip := Vector2((wide - 36 * u) / across, 122 * u if across == 5 else 150 * u); var e := Profile.find(list, pick); var ph := chip.y + 186 * u; var py := y - 20 * u - ph
+func _build_car():
+	var h := 122 * u; var y := size.y - _bottom() - h; var list := Profile.CARS; var chip := Vector2((wide - 36 * u) / list.size(), 122 * u); var e := Profile.find(list, pick); var ph := chip.y + 186 * u; var py := y - 20 * u - ph
 	_board(Rect2(left, py, wide, ph), func(c: Control):
-		Signs.board(c, Rect2(Vector2.ZERO, c.size), Signs.GREEN, Signs.CREAM, u); _words(c, chip.y + 28 * u, e, list))
+		Signs.board(c, Rect2(Vector2.ZERO, c.size), Signs.GREEN, Signs.CREAM, u); _words(c, chip.y + 28 * u, e))
 	for k in list.size():
 		var it: Dictionary = list[k]; var mine := Profile.has(it.id)
 		_button(stage, Rect2(left + 18 * u + chip.x * k, py + 20 * u, chip.x, chip.y), it.name + ("" if mine else ", locked"), func(b: Button):
 			var q := Rect2(Vector2.ZERO, b.size).grow(-5 * u); var on: bool = it.id == pick
-			Signs.plate(b, q, Signs.CREAM if on else Signs.GREEN_DOWN, 14 * u); var t := _thumb(prefix + it.id); var w := q.size.x - (4 if across == 5 else 14) * u; var th := w * t.get_height() / t.get_width()
-			b.draw_texture_rect(t, Rect2(q.position.x + (q.size.x - w) / 2, q.end.y - th if across == 4 else q.position.y + (q.size.y - th) / 2, w, th), false, Color.WHITE if mine or on else Color(0.72, 0.74, 0.72))
+			Signs.plate(b, q, Signs.CREAM if on else Signs.GREEN_DOWN, 14 * u); var t := _thumb("car_" + it.id); var w := q.size.x - 4 * u; var th := w * t.get_height() / t.get_width()
+			b.draw_texture_rect(t, Rect2(q.position.x + (q.size.x - w) / 2, q.position.y + (q.size.y - th) / 2, w, th), false, Color.WHITE if mine or on else Color(0.72, 0.74, 0.72))
 			if not mine: Signs.lock(b, q.position + Vector2(q.size.x - 21 * u, 24 * u), 13 * u, Signs.INK if on else Signs.CREAM)
-			elif it.id == (Profile.car if across == 5 else Profile.officer): Signs.tick(b, q.position + Vector2(q.size.x - 22 * u, 21 * u), 12 * u, Signs.GREEN if on else Signs.CREAM), _choose.bind(it.id))
-	var used: bool = pick == (Profile.car if across == 5 else Profile.officer)
-	_buy_row(y, h, e, ("In use" if used else "Drive this car" if across == 5 else "Play as " + e.name), not used)
-func _words(c: Control, y: float, e: Dictionary, _list: Array):
+			elif it.id == Profile.car: Signs.tick(b, q.position + Vector2(q.size.x - 22 * u, 21 * u), 12 * u, Signs.GREEN if on else Signs.CREAM), _choose.bind(it.id))
+	var used: bool = pick == Profile.car
+	_buy_row(y, h, e, ("In use" if used else "Drive this car"), not used)
+func _words(c: Control, y: float, e: Dictionary):
 	var m := 32 * u; var st := _state(e); Signs.text(c, Vector2(m, y + 42 * u), e.name, 46 * u, Signs.CREAM)
 	c.draw_multiline_string(Signs.text_font, Vector2(m, y + 84 * u), e.about, HORIZONTAL_ALIGNMENT_LEFT, c.size.x - m * 2, int(28 * u), 2, Color(Signs.CREAM, 0.92))
 	if st == "locked" and not Profile.can_buy(e): Signs.text(c, Vector2(m, y + 41 * u), "%s coins to go" % commas(e.price - Profile.coins), 28 * u, Signs.YELLOW, Signs.text_font, HORIZONTAL_ALIGNMENT_RIGHT, c.size.x - m * 2)
@@ -146,7 +145,7 @@ func _buy_row(y: float, h: float, e: Dictionary, owned_label: String, owned_on: 
 
 func _build_powerups():
 	var h := 122 * u; var y := size.y - _bottom() - h; var cell := Vector2((wide - 36 * u) / 3, 196 * u); var e := Profile.find(Profile.POWERUPS, pick); var ph := cell.y * 2 + 186 * u; var py := y - 20 * u - ph
-	_board(Rect2(left, py, wide, ph), func(c: Control): Signs.board(c, Rect2(Vector2.ZERO, c.size), Signs.GREEN, Signs.CREAM, u); _words(c, cell.y * 2 + 28 * u, e, Profile.POWERUPS))
+	_board(Rect2(left, py, wide, ph), func(c: Control): Signs.board(c, Rect2(Vector2.ZERO, c.size), Signs.GREEN, Signs.CREAM, u); _words(c, cell.y * 2 + 28 * u, e))
 	for k in Profile.POWERUPS.size():
 		var it: Dictionary = Profile.POWERUPS[k]; var st := _state(it)
 		_button(stage, Rect2(left + 18 * u + cell.x * (k % 3), py + 18 * u + cell.y * (k / 3), cell.x, cell.y), it.name + {owned = "", locked = ", locked", soon = ", coming later"}[st], func(b: Button):
@@ -165,14 +164,14 @@ func _build_pause():
 
 # ---------------------------------------------------------------- top of the screen
 func gap(n: String) -> Vector2:  # the open part of the screen between the heading and the signs, as shares of its height
-	var h := maxf(1, size.y); var low: float = size.y - _bottom() - {home = 138 + 20 + TOUCH * 3 + 28 + 62, car = 122 + 20 + 122 + 186, officer = 122 + 20 + 150 + 186, powerups = 122 + 20 + 196 * 2 + 186}[n] * u
+	var h := maxf(1, size.y); var low: float = size.y - _bottom() - {home = 138 + 20 + TOUCH * 2 + 28 + 62, car = 122 + 20 + 122 + 186, powerups = 122 + 20 + 196 * 2 + 186}[n] * u
 	return Vector2((_top() + 110 * u if n != "home" else _top() + 74 * u + _title_size() * 1.62 + (40 if Profile.last.is_empty() else 134) * u) / h, low / h)
 func _title_size() -> float: return (176.0 if size.y > 1420 * u or Profile.last.is_empty() and size.y > 1260 * u else 132.0) * u
 func _draw_head():
 	var x := left; var y := _top() + 74 * u; var big := _title_size()
 	if paused: Signs.text(head, Vector2(x, y + 130 * u), "PAUSED", big, Signs.CREAM, Signs.title_font, HORIZONTAL_ALIGNMENT_LEFT, -1, 0.4); return
 	if game.screen != "home":
-		var n: Array = {car = ["CAR", Profile.CARS], officer = ["OFFICER", Profile.OFFICERS], powerups = ["POWER-UPS", Profile.POWERUPS]}[game.screen]
+		var n: Array = {car = ["CAR", Profile.CARS], powerups = ["POWER-UPS", Profile.POWERUPS]}[game.screen]
 		Signs.text(head, Vector2(x, _top() + 68 * u), n[0], 92 * u, Signs.CREAM, Signs.title_font, HORIZONTAL_ALIGNMENT_LEFT, -1, 0.4); Signs.text(head, Vector2(x + 2 * u, _top() + 110 * u), "%d of %d unlocked" % [Profile.count(n[1]), Profile.obtainable(n[1])], 29 * u, Signs.CREAM, Signs.text_font, HORIZONTAL_ALIGNMENT_LEFT, -1, 0.5); return
 	var l: Dictionary = Profile.last; var lines := ["HIGHWAY", "CHASE"] if l.is_empty() else ["SUSPECT", "STOPPED" if l.caught else "GOT AWAY"]
 	for s in lines: big = minf(big, Signs.fit(s, big, wide, Signs.title_font))
@@ -196,16 +195,14 @@ func _paint_pause(b: Button):
 func _choose(id: String):
 	pick = id
 	if game.screen == "car": game.wear(id)
-	elif game.screen == "officer": game.cast(id)
 	build()
 func _use():
 	if game.screen == "car": Profile.car = pick; game.flash = 1.1
-	elif game.screen == "officer": Profile.officer = pick
 	Profile.save(); build()
 func _unlock():
-	var list: Array = {car = Profile.CARS, officer = Profile.OFFICERS, powerups = Profile.POWERUPS}[game.screen]
+	var list: Array = {car = Profile.CARS, powerups = Profile.POWERUPS}[game.screen]
 	if not Profile.buy(Profile.find(list, pick)): return
-	if game.screen != "powerups": _use()   # a new car or officer goes straight into use
+	if game.screen != "powerups": _use()   # a new car goes straight into use
 	else: game.flash = 1.1; build()
 func start():
 	if leaving or game.mode != game.PARKED: return

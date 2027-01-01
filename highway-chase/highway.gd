@@ -12,7 +12,7 @@ const BAY := 3.6
 const FLOOR := 3.4
 
 class Mb:  # small mesh builder
-	var v := PackedVector3Array(); var n := PackedVector3Array(); var u := PackedVector2Array(); var c := PackedColorArray(); var i := PackedInt32Array()
+	var v := PackedVector3Array(); var n := PackedVector3Array(); var u := PackedVector2Array(); var c := PackedColorArray(); var i := PackedInt32Array(); var tan := PackedFloat32Array()
 	func quad(a: Vector3, b: Vector3, d: Vector3, e: Vector3, nn: Vector3, ua: Vector2, ub: Vector2, ud: Vector2, ue: Vector2, c0 := Color.WHITE, c1 := Color.WHITE):
 		var k := v.size()
 		v.append_array([a, b, d, e]); n.append_array([nn, nn, nn, nn]); u.append_array([ua, ub, ud, ue]); c.append_array([c0, c0, c1, c1])
@@ -35,6 +35,7 @@ class Mb:  # small mesh builder
 	func commit(m: ArrayMesh, mat: Material):
 		if v.is_empty(): return
 		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_TEX_UV] = u; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = i
+		if not tan.is_empty(): a[Mesh.ARRAY_TANGENT] = tan
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); m.surface_set_material(m.get_surface_count() - 1, mat)
 
 var px := PackedFloat64Array([0.0]); var pz := PackedFloat64Array([0.0]); var ph := PackedFloat64Array([0.0])
@@ -77,18 +78,20 @@ func ground_h(s: float, d: float, left: bool) -> float:  # d = metres beyond the
 
 func setup():
 	var t := func(n): return load("res://textures/%s.png" % n)
-	var m := func(n: String, tex, rough := 0.9) -> StandardMaterial3D:
-		var k := StandardMaterial3D.new(); k.albedo_texture = tex; k.roughness = rough; k.vertex_color_use_as_albedo = true; k.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; k.metallic_specular = 0.35; mats[n] = k; return k
-	m.call("road", t.call("road"), 0.72); m.call("wall", t.call("wall")); m.call("ground", t.call("ground"), 1.0)
-	var b: StandardMaterial3D = m.call("building", t.call("facades"), 0.8); b.emission_enabled = true; b.emission_texture = t.call("facades_lit"); b.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY; b.emission = Color.WHITE; b.emission_energy_multiplier = 0.0
+	var m := func(n: String, rough: float, along := Vector2.ZERO, tex = null) -> ShaderMaterial:
+		var k := ShaderMaterial.new(); k.shader = load("res://shaders/world.gdshader"); k.set_shader_parameter("rough", rough); k.set_shader_parameter("along", along); mats[n] = k
+		if tex: k.set_shader_parameter("tex", tex)
+		return k
+	var rm := ShaderMaterial.new(); rm.shader = load("res://shaders/road.gdshader"); rm.set_shader_parameter("tex", t.call("road")); rm.set_shader_parameter("detail", t.call("road_detail")); mats.road = rm
+	m.call("wall", 0.85, Vector2(1 / 12.0, 0), t.call("wall")); m.call("ground", 1.0, Vector2(0, 1 / 13.0), t.call("ground")).set_shader_parameter("detail", 1.0)
+	var b: ShaderMaterial = m.call("building", 0.8, Vector2.ZERO, t.call("facades")); b.set_shader_parameter("lit_tex", t.call("facades_lit")); b.set_shader_parameter("glass_tex", t.call("facades_glass"))
 	for n in ["ads", "signs"]:
-		var a: StandardMaterial3D = m.call(n, t.call(n), 0.7); a.emission_enabled = true; a.emission_texture = t.call(n); a.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY; a.emission = Color.WHITE; a.emission_energy_multiplier = 0.0
-	m.call("plain", null, 0.75); m.call("steel", null, 0.42).metallic = 0.55
-	for n in ["frond", "shrub"]:
-		var a: StandardMaterial3D = m.call(n, t.call(n), 0.85); a.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; a.alpha_scissor_threshold = 0.42; a.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.call("lamp", null).emission_enabled = true; mats.lamp.emission = Color(1, 0.72, 0.4); mats.lamp.emission_energy_multiplier = 0.0
-	for n in ["glow", "pool"]:
-		var g := StandardMaterial3D.new(); g.albedo_texture = t.call("glow"); g.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; g.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; g.disable_fog = true; g.albedo_color = Color(1, 0.66, 0.34, 0.95 if n == "glow" else 0.85); mats[n] = g
+		var a := StandardMaterial3D.new(); a.albedo_texture = t.call(n); a.roughness = 0.5; a.vertex_color_use_as_albedo = true; a.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; a.emission_enabled = true; a.emission_texture = t.call(n); a.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY; a.emission = Color.WHITE; a.emission_energy_multiplier = 0.0; mats[n] = a
+	m.call("plain", 0.75); m.call("steel", 0.38).set_shader_parameter("metal", 0.55)
+	for n in [["frond", 0.35, 1.0], ["shrub", 0.07, 0.0], ["grass", 0.13, 0.0]]:
+		var a := ShaderMaterial.new(); a.shader = load("res://shaders/foliage.gdshader"); a.set_shader_parameter("tex", t.call(n[0])); a.set_shader_parameter("sway", n[1]); a.set_shader_parameter("tip_u", n[2]); mats[n[0]] = a
+	var lm := StandardMaterial3D.new(); lm.vertex_color_use_as_albedo = true; lm.emission_enabled = true; lm.emission = Color(1, 0.72, 0.4); lm.emission_energy_multiplier = 0.0; mats.lamp = lm
+	var g := StandardMaterial3D.new(); g.albedo_texture = t.call("glow"); g.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; g.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; g.disable_fog = true; g.albedo_color = Color(1, 0.66, 0.34, 0.95); mats.glow = g
 	mats.glow.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; mats.glow.billboard_keep_scale = true
 	_make_kit()
 
@@ -107,6 +110,9 @@ func _make_kit():
 	var s := Mb.new()
 	for k in 3: var d := Vector3(cos(k * 1.047), 0, sin(k * 1.047)); s.quad(-d, d, d + Vector3.UP * 1.9, -d + Vector3.UP * 1.9, Vector3(0.2, 1, 0.3).normalized(), Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Color(0.62, 0.62, 0.6), Color.WHITE)
 	var sm := ArrayMesh.new(); s.commit(sm, mats.shrub); kit.shrub = sm
+	var gr := Mb.new()
+	for k in 2: var d := Vector3(cos(k * 1.57 + 0.4), 0, sin(k * 1.57 + 0.4)) * 0.85; gr.quad(-d, d, d + Vector3.UP * 0.8, -d + Vector3.UP * 0.8, Vector3.UP, Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Color(0.55, 0.55, 0.5), Color.WHITE)
+	var gm := ArrayMesh.new(); gr.commit(gm, mats.grass); kit.grass = gm
 	var I := Transform3D.IDENTITY; var l := Mb.new(); var lh := Mb.new(); var grey := Color(0.46, 0.45, 0.42)
 	l.tube([Vector3(0, 0.8, 0), Vector3(0, 9.6, 0)], [0.11, 0.07], 6, grey)
 	for q in [-1.0, 1.0]:
@@ -118,7 +124,6 @@ func _make_kit():
 	for q in [-1.2, -0.5, 0.5, 1.2]: p.box(I.translated(Vector3(q, 9.86, 0)), Vector3(0.09, 0.2, 0.09), Color(0.5, 0.55, 0.5))
 	var ppm := ArrayMesh.new(); p.commit(ppm, mats.plain); kit.pole = ppm
 	var gq := QuadMesh.new(); gq.size = Vector2(3.4, 3.4); gq.material = mats.glow; kit.glow = gq
-	var pq := PlaneMesh.new(); pq.size = Vector2(30, 46); pq.material = mats.pool; kit.pool = pq
 
 # ---------------------------------------------------------------- chunks
 func update(s: float):
@@ -154,6 +159,7 @@ func _chunk(k: int) -> Node3D:
 		for side in 2:
 			var xl := -6.9 if side == 0 else 2 * MEDIAN + 6.9; var xr := EDGE if side == 0 else 2 * MEDIAN - EDGE
 			road.quad(at(a, xl) - base, at(a, xr) - base, at(b, xr) - base, at(b, xl) - base, Vector3.UP, Vector2(0, va), Vector2(1, va), Vector2(1, vb), Vector2(0, vb))
+			for e in [a, a, b, b]: var h := heading(e); var sg := 1.0 if side == 0 else -1.0; road.tan.append_array([cos(h) * sg, 0.0, sin(h) * sg, sg])
 	# median and edge barriers (x, height, v)
 	_extrude(wall, base, s0, [Vector3(-7.75, 0, 1), Vector3(-7.62, 0.1, 0.9), Vector3(-7.45, 0.34, 0.7), Vector3(-7.38, 0.92, 0.06), Vector3(-7.22, 0.92, 0), Vector3(-7.15, 0.34, 0.7), Vector3(-6.98, 0.1, 0.9), Vector3(-6.85, 0, 1)], 1 / 12.0)
 	for mir in [false, true]:
@@ -183,6 +189,7 @@ func _chunk(k: int) -> Node3D:
 		elif not left: 
 			put.call("pole", frame(s0 + 20, X.call(7.0), ground_h(s0 + 20, 7.0, left) - 0.3))
 		for q in int(4 + 8 * (1.0 - c)): var s := s0 + r.randf() * 48; var d := 3.0 + pow(r.randf(), 1.6) * 40; put.call("shrub", frame(s, X.call(d), ground_h(s, d, left) - 0.25, r.randf() * TAU).scaled_local(Vector3(1.3, r.randf_range(0.5, 1.3), 1.3)))
+		for q in int(26 - 16 * c): var s := s0 + r.randf() * 48; var d := 0.9 + pow(r.randf(), 1.8) * 16; put.call("grass", frame(s, X.call(d), ground_h(s, d, left) - 0.06, r.randf() * TAU).scaled_local(Vector3.ONE * r.randf_range(0.55, 1.15)))
 		# buildings: near row low, back row tall
 		if hl < 0.35:
 			var s := s0 + 2.0
@@ -195,7 +202,7 @@ func _chunk(k: int) -> Node3D:
 	if k % 4 == 1: put.call("lamp", frame(s0 + 0.0, MEDIAN))
 	if k % 4 != 1: put.call("lamp", frame(s0, MEDIAN))
 	for q in [-3.0, 3.0]:
-		put.call("glow", frame(s0, MEDIAN + q, 10.0)); put.call("pool", frame(s0, MEDIAN + q * 2.6, 0.06))
+		put.call("glow", frame(s0, MEDIAN + q, 10.0))
 	if k % 9 == 4: _gantry(steel, signs, base, s0 + 30)
 	if k % 17 == 9: _overpass(wall, steel, base, s0 + 24)
 	if k % 5 == 2 and hills(s0, false) < 0.6: _billboard(steel, ads, base, r, s0 + 12, false)
@@ -209,7 +216,8 @@ func _chunk(k: int) -> Node3D:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = kit[n]; mm.instance_count = inst[n].size()
 		for q in inst[n].size(): mm.set_instance_transform(q, inst[n][q])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; node.add_child(mi)
-		if n in ["glow", "pool"]: mi.visible = night; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; night_nodes.append(mi)
+		if n == "grass": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 130
+		if n == "glow": mi.visible = night; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; night_nodes.append(mi)
 	if night_nodes.size() > 80: night_nodes = night_nodes.filter(func(q): return is_instance_valid(q))
 	return node
 

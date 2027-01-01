@@ -22,6 +22,7 @@ static func board(ci: CanvasItem, r: Rect2, c: Color, line: Color, u: float):  #
 
 static func text(ci: CanvasItem, p: Vector2, t: String, size: float, c: Color, f: Font = null, al := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0, shade := 0.0):
 	f = f if f else sign_font; var z := int(round(size))
+	if shade >= 0.5: ci.draw_string_outline(f, p, t, al, w, z, int(size * 0.28), Color(0.07, 0.05, 0.05, 0.42))   # small words over a busy scene
 	if shade > 0: ci.draw_string(f, p + Vector2(0, size * 0.035), t, al, w, z, Color(0, 0, 0, shade))
 	ci.draw_string(f, p, t, al, w, z, c)
 static func width(t: String, size: float, f: Font = null) -> float: return (f if f else sign_font).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(round(size))).x

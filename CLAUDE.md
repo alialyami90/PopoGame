@@ -6,23 +6,24 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A police chase game for phones (iOS and Android), built in Godot 4.7.2. The player is the police, chasing a suspect who is escaping by car.
 
-**State as of 2027-01-01:** the first proof of concept is in `highway-chase/`. Its graphics and look are waiting for the owner's verdict.
+**State as of 2027-01-01:** the first proof of concept is in `highway-chase/`. The owner likes the PS1 look and asked for it to be modernised for 2026: portrait play, real car sounds and the new light and effects are the first answer to that.
 
 ## The game: `highway-chase/`
 
 The game starts in `menu/menu.tscn`. The chase alone is `main.tscn`. Both are only a root node; everything is built in code. Double-click `Play Highway Chase.bat` to play. Renderer: Compatibility (OpenGL), chosen for phones.
 
 - `highway.gd`: endless road. Everything uses road coordinates: `s` metres along, `x` metres right of our middle lane, `h` height. `at()` and `frame()` convert them to world space. Scenery is built in 48 m chunks. Bends come from `curvature()`. `rebase()` moves the origin back on long drives, so never store world positions without shifting them.
-- `main.gd`: driving, suspect, traffic, collisions, camera, and the `LOOKS` table, which holds every colour, fog, light and grading value for the three looks.
+- `main.gd`: driving, suspect, traffic, collisions and camera.
+- `gfx.gd`: everything about the picture that is not a model: the `LOOKS` table (every colour, fog, light and grading value for the three looks), sky, bloom, lamps, particles, skid marks, and the automatic quality steps for slow phones (`_pace()`).
 - `sound.gd` (`CarAudio`): all sound. It works from the cars' movement: a five-speed gearbox sets the engine speed, and the recordings nearest to that speed are blended. Tyres follow the tail angle and cornering force; `SLIP` and `LAT` set when they squeal. `main.gd` only calls `update()` and `bang()`, and sets `scraping`. `snd` holds the players by file name.
 - `car.gd`: loads one vehicle, its wheels, lights and suspension.
 - Portrait and one thumb: the base size is 720x1280 and taller phones add height, so place things from the edges. `hud.gd` draws everything along the top, and `pause_box()` marks the free top right corner. `thumb.gd` is the floating stick: sideways steers, down brakes, down while turning slides. Keep the bottom quarter of the screen clear for it, and call `thumb.release()` whenever something takes the touch input away.
 - In `_camera()`, `fov` is the width of the view. The vertical `cam.fov` is worked out from it, so all phones see the same lanes.
-- `shaders/`: car paint, sky, and `grade.gdshader` (film grade and the PS1 filter).
-- `menu/menu.gd`: extends `main.gd`, holds the car parked behind the menu, starts a chase and comes back when it ends. It overrides `_drive`, `_suspect`, `_collide`, `_fx`, `_camera` and `_input`, so keep those names in `main.gd`. `hud.visible` is false while parked.
+- `shaders/`: `road` (wet tarmac, lamp pools and reflections), `world` (walls, ground, buildings), `foliage`, `car` (paint that reflects passing buildings and lamps), `sky`, `puff` and `streak` (smoke and sparks), `beam`, and `grade` (the single finishing pass: speed blur, sun rays, flare, film grade, PS1 filter). `street.gdshaderinc` is street-lamp light shared by roadside shaders. Do not use `TIME` in `sky`: it would rebuild the reflections every frame.
+- `menu/menu.gd`: extends `main.gd`, holds the car parked behind the menu, starts a chase and comes back when it ends. It overrides `_drive`, `_suspect`, `_collide`, `_camera` and `_input` in `main.gd` and `_strobe` in `gfx.gd`, so keep those names. `hud.visible` is false while parked.
 - `menu/menu_ui.gd` draws the screens with the kit in `menu/signs.gd`. Read `menu/DESIGN.md` before changing how they look.
-- `menu/profile.gd` (`Profile`): saved progress, and the list of cars, officers and power-ups with their prices. Ask it `Profile.has("pit")`.
-- `tools/officers.py` and `tools/skins.py` make the officers and car skins. `skins.py` rewrites parts of `cars.py`, so rerun it after changing the police car there, then run `tools/thumbs.gd` for the menu pictures.
+- `menu/profile.gd` (`Profile`): saved progress, and the list of cars and power-ups with their prices. Ask it `Profile.has("pit")`.
+- `tools/skins.py` makes the car skins. It rewrites parts of `cars.py`, so rerun it after changing the police car there, then run `tools/thumbs.gd` for the menu pictures.
 - `tools/*.py`: generate every model and texture from scratch, and every sound from the real recordings in `tools/recordings/`. Only CC0 recordings may be added there, because the repository is public; list each one in its `CREDITS.md`. `sounds.py` needs ffmpeg and `pip install numpy scipy`. Edit these and rerun them, do not paint over their output. `cars.py` needs `pip install bpy numpy pillow`, and is run as `python cars.py police ../models`.
 
 Test: `& $godot --path highway-chase --headless --fixed-fps 60 res://test/drive.tscn` presses real keys, then lets an autopilot drive for 400 s. It ends with `FAILS: 0`. `res://test/sound_tour.tscn` (without `--fixed-fps`) records a 38 s drive through every car sound to `user://sound_tour.wav`. `res://test/menu.tscn` taps through the whole menu on a throwaway save. `drive` and `menu` take `-- pics` for screenshots when there is a window. User arguments after `--`: `demo` (autopilot, skips the menu), `look=0..2`, `retro`, `clean`, `shots=5,10` (saves screenshots to `user://`, needs `--fixed-fps`).
@@ -32,7 +33,7 @@ Test: `& $godot --path highway-chase --headless --fixed-fps 60 res://test/drive.
 - First build: an endless highway that bends gently left and right, with no sharp turns. Keep it simple.
 - Settling the graphics and look comes first. Further gameplay is decided after that.
 - Look: semi-real, with hints of Driver (PlayStation 1) in the colour palette, aesthetic and driving feel.
-- Graphics are original. Do not use Kenney's Car Kit: it was already tried and rejected.
+- No police officer or other characters: the owner wants only cars shown. Graphics are original. Do not use Kenney's Car Kit: it was already tried and rejected.
 
 ## Layout
 

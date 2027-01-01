@@ -9,9 +9,8 @@ const LAUNCH_TIME := 2.1
 const LOST := 400.0          # metres ahead at which the suspect has got away
 # camera for each screen: point on the car's frame (right, up, ahead), degrees round it, degrees up, distance, view width in degrees, tallest it stands on a screen 720 wide
 const VIEWS := {
-	home = [Vector3(0.45, 0.95, 0.9), 27.0, 7.0, 10.2, 30.0, 330.0],
+	home = [Vector3(0.0, 0.80, 0.45), 30.0, 7.0, 10.0, 31.0, 270.0],
 	car = [Vector3(0.0, 0.75, 0.0), 38.0, 11.0, 10.4, 34.0, 230.0],
-	officer = [Vector3(1.50, 1.28, 1.45), 4.0, 2.0, 4.3, 24.0, 0.0],
 	powerups = [Vector3(0.0, 0.9, 0.4), 158.0, 14.0, 9.2, 36.0, 260.0]}
 
 class LongRoad extends Highway:  # keeps road behind the car while the menu camera looks back at it
@@ -21,16 +20,25 @@ class LongRoad extends Highway:  # keeps road behind the car while the menu came
 		for k in range(maxi(0, int(s / CHUNK) - back), int(s / CHUNK) + AHEAD): if not chunks.has(k): chunks[k] = _chunk(k)
 	func fill(s: float): update(SPOT if back > 1 else s)
 
+class QuietLights extends Gfx:  # the police lights stay off while the car is parked, apart from a short show for a new one
+	var off := true
+	func _strobe(me: Car, sus: Car):
+		super(me, sus); beam.visible = L.dark > 0.3 and g.mode == CHASE; for k in 2: cones[k].visible = beam.visible   # the menu cameras stand inside our headlight beams
+		if not off: return
+		flash_r = 0.0; flash_b = 0.0; me.glow("red", 0); me.glow("blue", 0); puff_mat.set_shader_parameter("flash", 0.0)
+		for b in me.bar: b.emission_energy_multiplier = 0.0
+		for l in police: l.light_energy = 0.0
+
 static var look_used := 1    # golden hour until the player picks another look in a chase
 
-var mode := PARKED; var direct := false; var ui: Control; var officer: Node3D; var screen := "home"
+var mode := PARKED; var direct := false; var ui: Control; var screen := "home"
 var launch_t := 0.0; var chase_t := 0.0; var start_s := 0.0; var orbit := 0.0; var swing := 0.0; var dragging := false; var view_from: Transform3D; var view_fov := 40.0; var view_t := 1.0
-var shown_car := ""; var shown_officer := ""; var flash := 0.0; var ended := false; var fill := OmniLight3D.new()
+var shown_car := ""; var flash := 0.0; var ended := false; var fill := OmniLight3D.new()
 
 func _init():
 	var args := OS.get_cmdline_user_args()
 	for a in args: if a == "demo" or a.begins_with("shots="): direct = true   # the old screenshot and autopilot runs skip the menu
-	if not direct: road.free(); road = LongRoad.new()
+	if not direct: road.free(); road = LongRoad.new(); gfx.free(); gfx = QuietLights.new()
 
 func _ready():
 	Profile.open(); super()
@@ -42,7 +50,6 @@ func _ready():
 	var d := SPOT - me.s; me.s = SPOT; me.x = PARK_X; me.v = 0; me.last_v = 0; me.steer = 0.55
 	for c in traffic: c.s += d
 	sus.s = me.s + 900; sus.visible = false; _in_chase(false)
-	officer = Node3D.new(); add_child(officer); cast(Profile.officer); _stand_officer()
 	var layer := CanvasLayer.new(); layer.layer = 2; add_child(layer); ui = load("res://menu/menu_ui.gd").new(); ui.game = self; layer.add_child(ui)
 	fill.omni_range = 9; fill.light_color = Color("ffe2bd"); fill.light_specular = 0.2; add_child(fill); AudioServer.set_bus_volume_db(0, -80.0); _camera(0.0)
 
@@ -50,30 +57,19 @@ func _in_chase(on: bool):
 	hud.visible = on
 	if "thumb" in self: get("thumb").visible = on; get("thumb").release()
 
-# ---------------------------------------------------------------- dressing the car and the officer
+# ---------------------------------------------------------------- dressing the car
 func wear(id: String):
 	if id == shown_car: return
 	shown_car = id; me.mat.set_shader_parameter("albedo_tex", load("res://models/police_albedo.png" if id == "standard" else "res://models/skins/%s.png" % id))
-func cast(id: String):
-	if id == shown_officer: return
-	shown_officer = id
-	for c in officer.get_children(): c.queue_free()
-	officer.add_child(model(id))
-static func model(id: String) -> Node3D:
-	var o: Node3D = load("res://models/officers/%s.glb" % id).instantiate(); var m := StandardMaterial3D.new(); var orm: Texture2D = load("res://models/officers/%s_mrm.png" % id)
-	m.albedo_texture = load("res://models/officers/%s_albedo.png" % id); m.roughness_texture = orm; m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN; m.metallic = 1.0; m.metallic_texture = orm; m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
-	for c in o.find_children("*", "MeshInstance3D"): c.material_override = m
-	return o
-func _stand_officer(): officer.transform = road.frame(SPOT, PARK_X) * Transform3D(Basis(), Vector3(1.47, 0, -1.25))
 
 # ---------------------------------------------------------------- from menu to chase and back
 func start_chase():
 	if mode != PARKED: return
-	mode = LAUNCH; launch_t = 0.0; officer.visible = false; wear(Profile.car); me.steer = 0
+	mode = LAUNCH; launch_t = 0.0; gfx.set("off", false); wear(Profile.car); me.steer = 0
 	# the cut to the new camera hides this: clear the lanes, and bring the suspect up from behind
 	var n := 0
 	for c in traffic: if c.dir > 0 and c.s < me.s + 150: _respawn(c, me.s + 170 + n * 46); n += 1
-	sus.visible = true; sus.s = me.s - 58; sus.x = Highway.LANES[0]; sus.lane = 0; sus.v = 47; sus.vx = 0; sus.yaw = 0; damage = 0; busted = false
+	sus.visible = true; sus.s = me.s - 58; sus.x = Highway.LANES[0]; sus.lane = 0; sus.v = 52; sus.vx = 0; sus.yaw = 0; damage = 0; busted = false
 
 func _begin_count(): chase_t = 0.0; start_s = me.s
 func finish(caught: bool):
@@ -114,16 +110,6 @@ func _suspect(dt: float):
 	if mode == LAUNCH: sus.s += sus.v * dt; return
 	super(dt)
 func _collide(dt: float): if mode == CHASE: super(dt)
-func _fx(dt: float):
-	super(dt)
-	fill.visible = mode == PARKED
-	if mode != PARKED: return
-	fill.position = cam.position + Vector3.UP * 0.6; fill.omni_range = 9.0 if screen == "officer" else 16.0; fill.light_energy = (0.35 + 1.5 * LOOKS[look].dark) * (1.0 if screen == "officer" else 1.6)   # so the officer and car read at night too
-	flash = maxf(0, flash - dt)
-	if flash > 0: return  # a new car shows off its lights for a moment
-	for b in me.bar: b.emission_energy_multiplier = 0.0
-	for l in police_l: l.light_energy = 0.0
-	me.glow("red", 0); me.glow("blue", 0)
 
 func _input(e: InputEvent):
 	if mode == CHASE: super(e)
@@ -136,20 +122,23 @@ func show_screen(n: String):
 func _view(n: String) -> Array:  # [transform, vertical field of view]
 	var v: Array = VIEWS[n]; var size := get_viewport().get_visible_rect().size; var shape := clampf(size.aspect(), 0.4, 0.8)
 	var gap: Vector2 = ui.gap(n) if ui else Vector2(0.3, 0.6); var room: float = (gap.y - gap.x) * size.y / (ui.u if ui else 1.0); var far: float = v[3] * clampf(v[5] / maxf(room, 1), 1.0, 1.45)   # step back when a short screen leaves little room
-	var high: float = 1.0 - gap.x - gap.y if v[5] > 0 else 0.30   # keep the car in the middle of what the signs leave open
+	var high: float = 1.0 - gap.x - gap.y   # keep the car in the middle of what the signs leave open
 	var wide: float = tan(deg_to_rad(v[4]) / 2) / shape; var t := road.frame(me.s, me.x)
-	var az := deg_to_rad(180.0 + v[1] + orbit + (sin(time * 0.22) * 2.5 if n != "officer" else sin(time * 0.3) * 0.8)); var up := deg_to_rad(v[2])
+	var az := deg_to_rad(180.0 + v[1] + orbit + sin(time * 0.22) * 2.5); var up := deg_to_rad(v[2])
 	var aim: Vector3 = t * Vector3(v[0].x, v[0].y, -v[0].z); var from: Vector3 = t.basis * (Vector3(sin(az) * cos(up), sin(up), cos(az) * cos(up)) * far)
 	var b := Transform3D(Basis(), from).looking_at(Vector3.ZERO, Vector3.UP)
 	var p: Vector3 = aim + from - b.basis.y * (high * far * wide); p.y = maxf(p.y, t.origin.y + 0.35)
 	return [Transform3D(b.basis, p), rad_to_deg(2 * atan(wide))]
 func _camera(dt: float):
 	super(dt)
-	if mode == CHASE or mode == OVER: return
+	if mode == CHASE or mode == OVER: fill.visible = false; return
+	fill.visible = mode == PARKED
 	if mode == PARKED:
+		flash = maxf(0, flash - dt); if gfx is QuietLights: gfx.off = flash <= 0
 		if not dragging: swing *= exp(-3 * dt); orbit += swing * dt
 		var v := _view(screen); view_t = minf(1, view_t + dt / 0.75); var k := 1 - pow(1 - view_t, 4)
-		cam.transform = (view_from.interpolate_with(v[0], k) if view_t < 1 else v[0]); cam.fov = lerpf(view_fov, v[1], k) if view_t < 1 else v[1]; return
+		cam.transform = (view_from.interpolate_with(v[0], k) if view_t < 1 else v[0]); cam.fov = lerpf(view_fov, v[1], k) if view_t < 1 else v[1]
+		fill.position = cam.position + Vector3.UP * 0.6; fill.omni_range = 16.0; fill.light_energy = 0.55 + 2.4 * LOOKS[look].dark; return   # so the car reads at night too
 	# launch: a low shot up the road as the suspect flies past, then swing round behind the police car
 	var chase := cam.transform; var chase_fov := cam.fov; var a := clampf((launch_t - 0.95) / (LAUNCH_TIME - 0.95), 0, 1); a = a * a * (3 - 2 * a)
 	var here := me.transform.origin; var rel := chase.origin - here; var h := road.heading(me.s)

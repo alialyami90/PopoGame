@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://kl4voyjpj0m3"
-path="res://.godot/imported/vega_albedo.png-ecbc4add47b331fa80984caa8e78d0d4.ctex"
+uid="uid://d3oru4m8ftcop"
+path="res://.godot/imported/puffs.png-d0c9e91c2205413f0b3cdbfd77e2bb99.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/officers/vega_albedo.png"
-dest_files=["res://.godot/imported/vega_albedo.png-ecbc4add47b331fa80984caa8e78d0d4.ctex"]
+source_file="res://textures/puffs.png"
+dest_files=["res://.godot/imported/puffs.png-d0c9e91c2205413f0b3cdbfd77e2bb99.ctex"]
 
 [params]
 

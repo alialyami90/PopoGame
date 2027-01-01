@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://brp7bwl6ueqin"
-path="res://.godot/imported/okafor_mrm.png-f03564f84cae7afbec3076f48e04c964.ctex"
+uid="uid://bao2vbary8c55"
+path="res://.godot/imported/facades_glass.png-53afdee8e5028325b8c78df97ac513c4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/officers/okafor_mrm.png"
-dest_files=["res://.godot/imported/okafor_mrm.png-f03564f84cae7afbec3076f48e04c964.ctex"]
+source_file="res://textures/facades_glass.png"
+dest_files=["res://.godot/imported/facades_glass.png-53afdee8e5028325b8c78df97ac513c4.ctex"]
 
 [params]
 
