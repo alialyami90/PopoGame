@@ -28,7 +28,7 @@ func step(c: Car, dt: float):
 	if done: turn = 0.0; if beaten: c.v = 0.0; c.vx = 0.0
 
 func _step(c: Car, h: float):
-	t += 0.0; var cy := cos(c.yaw); var sy := sin(c.yaw); var fwd := c.v * cy + c.vx * sy; var lat := -c.v * sy + c.vx * cy
+	var cy := cos(c.yaw); var sy := sin(c.yaw); var fwd := c.v * cy + c.vx * sy; var lat := -c.v * sy + c.vx * cy
 	var brake := clampf((t - 0.35) / 0.3, 0, 1) * 0.75 if beaten else 0.0; var f := 0.0; var r := 0.0; var twist := 0.0
 	for a in 2:
 		var arm := FRONT if a == 0 else -REAR; var share := (REAR if a == 0 else FRONT) / (FRONT + REAR); var st := steer if a == 0 else 0.0

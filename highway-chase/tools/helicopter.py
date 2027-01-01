@@ -60,6 +60,19 @@ for s in(-1,1):
 P(pipe([(1.05,.30,.55),(1.05,.30,.40)],.04,'black',8)); P(pipe([(.92,.30,.31),(1.16,.30,.28)],[.10,.145],'black',12)); lamp=pipe([(1.155,.30,.28),(1.18,.30,.277)],[.125,.11],'lamp',12)
 P(pipe([(.15,-.34,.50),(.15,-.34,.34)],.03,'black',6)); P(pipe([(.06,-.34,.30),(.34,-.34,.28)],[.05,.13],'metal',10)); P(pipe([(-2.4,0,1.45),(-2.55,0,1.10)],.008,'black',5))
 beacon=pipe([(-.75,0,2.24),(-.75,0,2.36)],[.06,.045],'lamp',10)
+# ---- the sniper: legs hang out of the open right-hand door, and the upper body is built around its hip facing forward, so the game can aim it
+def ball(c,r,idn,sz=1.0):
+    return skin([[(c[0]+r*math.sin(a)*math.cos(2*math.pi*k/10),c[1]+r*math.sin(a)*math.sin(2*math.pi*k/10),c[2]-r*sz*math.cos(a)) for k in range(10)] for a in np.linspace(.12,math.pi-.12,7)],idn)
+def bar3(a,b,r,idn='black',seg=8): return pipe([a,b],r,idn,seg)
+legs=[]
+for q in(-.13,.13):
+    legs+=[pipe([(-.16+q*.7,-.55,.80),(-.16+q,-1.00,.80)],[.095,.075],'paint',8),pipe([(-.16+q,-1.00,.83),(-.16+q*1.1,-1.03,.42)],[.072,.055],'paint',8),box((-.16+q*1.1,-1.08,.37),(.11,.27,.10),'black',.02)]
+cloth=[pipe([(-.03,0,-.05),(.02,0,.16),(.08,0,.40),(.10,0,.47)],[.15,.155,.19,.10],'paint',12),
+  pipe([(.08,-.20,.40),(.24,-.25,.24),(.42,-.07,.36)],[.065,.055,.045],'paint',8),pipe([(.08,.20,.40),(.34,.20,.27),(.66,.02,.40)],[.065,.055,.045],'paint',8)]
+skinp=[ball((.15,-.01,.61),.095,'paint',1.15),ball((.44,-.06,.38),.045,'paint'),ball((.68,.01,.41),.045,'paint'),bar3((.11,0,.44),(.13,0,.56),.05,'paint')]
+black=[ball((.135,-.01,.655),.118,'black',.85),box((.235,-.01,.655),(.06,.17,.05),'black',.01),box((.02,0,.25),(.20,.40,.30),'black',.03),
+  box((.20,-.05,.44),(.34,.045,.11),'black',.01),box((.48,-.05,.465),(.32,.05,.075),'black',.008),bar3((.60,-.05,.475),(1.36,-.05,.475),.016),bar3((1.32,-.05,.475),(1.44,-.05,.475),.026),
+  bar3((.34,-.05,.545),(.66,-.05,.545),.026),box((.46,-.05,.38),(.05,.035,.12),'black',.005)]
 # ---- rotors, each built around its own hub
 def rotor(n,r,chord,name):
     ps=[pipe([(0,0,-.06),(0,0,.07)],chord*.55,'metal',10)]
@@ -74,13 +87,15 @@ def sel(objs):
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)
     bpy.context.view_layer.objects.active=objs[0]
+def one(ps,n): sel(ps); bpy.ops.object.join(); ps[0].name=n; return ps[0]
+crew=[one(legs,'legs'),one(cloth,'gunner_cloth'),one(skinp,'gunner_skin'),one(black,'gunner_black')]
 main=rotor(4,3.9,.20,'rotor'); tail=rotor(2,.62,.10,'tail_rotor')
 sel(parts); bpy.ops.object.join(); body=parts[0]; body.name='body'
 def sharp(o): sel([o]); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(38))
 sharp(body); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.uv.smart_project(angle_limit=math.radians(55),island_margin=.003,scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT')
 # ---- bake geometry passes
 S.render.engine='CYCLES'; S.cycles.use_denoising=False; S.render.bake.margin=0
-for o in(main,tail): o.hide_render=True
+for o in[main,tail]+crew: o.hide_render=True
 def bake(kind,samples):
     im=bpy.data.images.new(kind,RES,RES,alpha=True,float_buffer=True); im.colorspace_settings.name='Non-Color'; im.generated_color=(0,0,0,0)
     for i,m in enumerate(mats):
@@ -109,10 +124,12 @@ d=np.where(cabin,np.maximum(front,np.where(abs(nw)>.35,np.maximum(door,rear),-1)
 roofpane=cabin&(nz>.5)&(l>.45)&(l<.98)&(abs(w)>.06)&(abs(w)<.46)&(z>1.8); g=(d>0)|roofpane
 put((d<=0)&(d>-.022)&cabin,(.03,.03,.032),.5)
 alb[g]=(np.array((.018,.026,.032))*(1+1.8*ss(1.0,1.95,z))[...,None])[g]; rough[g]=.06; metal[g]=0; mask[g]=0
+hole=cabin&(nw<-.25)&(l>-.58)&(l<.13)&(z>.70)&(z<1.86); rim=cabin&(nw<-.25)&(l>-.62)&(l<.17)&(z>.66)&(z<1.90)&~hole   # the open door
+put(rim,(.30,.30,.29),.5); put(hole,(.006,.006,.007),.95); mask[rim|hole]=0; g=g&~(rim|hole)
 def line(x,t=.006): return 1-.8*(1-ss(t*.55,t*1.6,abs(x)))
 seam=np.ones((RES,RES),np.float32); sd=cabin&(abs(nw)>.3)&(z>.62)
 for q in(.98,.10,-.66): seam=np.where(sd,seam*line(l-q),seam)
-seam=np.where(pm&(l<-1.7)&(l>-4),seam*line(l+1.9)*line(l+2.9),seam); alb*=np.where(pm&~g,seam,1)[...,None]
+seam=np.where(pm&(l<-1.7)&(l>-4),seam*line(l+1.9)*line(l+2.9),seam); alb*=np.where(pm&~g&~hole&~rim,seam,1)[...,None]
 put(I==1,(.40,.40,.395),.28,.9); put(I==2,(.02,.02,.021),.65)
 F='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 def decal(txt,cond,u,v,cu,cv,wd,col,stretch=1):
@@ -120,7 +137,8 @@ def decal(txt,cond,u,v,cu,cv,wd,col,stretch=1):
     U=((u-cu)/wd+.5); V=(.5-(v-cv)/ht); ok=cond&(U>0)&(U<1)&(V>0)&(V<1); al=np.zeros_like(l); al[ok]=a[(V[ok]*(h-1)).astype(int),(U[ok]*(ww-1)).astype(int)]*.94
     alb[:]=alb*(1-al[...,None])+np.array(col)*al[...,None]; mask[al>.3]=0
 for s in(-1,1):
-    decal('POLICE',cabin&(nw*s>.3),-l*s,z,-.12*s,.845,1.15,WHITE,1.1); decal('AIR 4',pm&(nw*s>.5)&(l<-4),-l*s,z,4.47*s,2.25,.34,WHITE,1.2)
+    at,wd=(.12,1.15) if s>0 else (.55,.66)   # on the right the whole word fits ahead of the open door
+    decal('POLICE',cabin&(nw*s>.3),-l*s,z,-at*s,.845,wd,WHITE,1.1); decal('AIR 4',pm&(nw*s>.5)&(l<-4),-l*s,z,4.47*s,2.25,.34,WHITE,1.2)
 decal('POLICE',cabin&(nz<-.3),w,l,0,.2,.9,WHITE)
 rng=np.random.default_rng(3); soot=(ss(-1.2,-1.6,l)*ss(-3.0,-1.7,l)*(z>1.6)*pm*.5)*(~g); alb=alb*(1-soot[...,None])+np.array((.05,.045,.04))*soot[...,None]
 dirt=ss(.95,.45,z)*.3*(~g); alb=alb*(1-dirt[...,None])+np.array((.20,.165,.12))*dirt[...,None]; rough=(rough+dirt*.4+soot*.4).clip(.04,1)
@@ -134,7 +152,7 @@ def srgb(x): x=x.clip(0,1); return np.where(x<.0031308,12.92*x,1.055*x**(1/2.4)-
 def save(a,n): Image.fromarray((a.clip(0,1)*255+.5).astype('uint8')).save(f'{OUT}/{n}')
 save(dil(srgb(alb)),'helicopter_albedo.png'); save(dil(np.stack([mask,rough,metal],-1)),'helicopter_mrm.png')
 # ---- export
-lamp.name='lamp'; beacon.name='beacon'; out=[body,lamp,beacon,main,tail]; pl=bpy.data.materials.new('helicopter')
+lamp.name='lamp'; beacon.name='beacon'; out=[body,lamp,beacon,main,tail]+crew; pl=bpy.data.materials.new('helicopter')
 for o in out: o.hide_render=False; sharp(o) if o!=body else None; o.data.name=o.name; o.data.materials.clear(); o.data.materials.append(pl)
 sel(out); bpy.ops.export_scene.gltf(filepath=f'{OUT}/helicopter.glb',export_format='GLB',use_selection=True,export_materials='PLACEHOLDER',export_yup=True)
 print('helicopter tris',sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in out))
