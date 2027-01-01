@@ -62,7 +62,7 @@ func _particles():
 	var q := QuadMesh.new(); q.size = Vector2.ONE; puff_mat.shader = load("res://shaders/puff.gdshader"); puff_mat.set_shader_parameter("atlas", load("res://textures/puffs.png")); q.material = puff_mat; puffs.make(150, q, self)
 	var h := QuadMesh.new(); h.size = Vector2.ONE; var hm := ShaderMaterial.new(); hm.shader = load("res://shaders/streak.gdshader"); h.material = hm; hot.make(200, h, self)
 	var b := BoxMesh.new(); b.size = Vector3(1, 0.12, 0.7); var bm := StandardMaterial3D.new(); bm.vertex_color_use_as_albedo = true; bm.vertex_color_is_srgb = true; bm.roughness = 0.35; bm.metallic = 0.2; b.material = bm; bits.make(90, b, self)
-	skids.transform_format = MultiMesh.TRANSFORM_3D; skids.use_colors = true; var s := PlaneMesh.new(); s.size = Vector2(0.24, 1.0); var km := StandardMaterial3D.new(); km.albedo_texture = _tread(); km.vertex_color_use_as_albedo = true; km.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; km.roughness = 0.45; km.metallic_specular = 0.3; s.material = km; skids.mesh = s; skids.instance_count = 420; clear_skids()
+	skids.transform_format = MultiMesh.TRANSFORM_3D; skids.use_colors = true; var s := PlaneMesh.new(); s.size = Vector2(0.24, 1.0); var km := StandardMaterial3D.new(); km.albedo_texture = _tread(); km.vertex_color_use_as_albedo = true; km.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; km.roughness = 0.45; km.metallic_specular = 0.3; s.material = km; skids.mesh = s; skids.instance_count = 900; clear_skids()
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = skids; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.custom_aabb = HUGE; add_child(mi)
 func _tread() -> ImageTexture:  # soft-edged rubber with two grooves, the same along its length so pieces join invisibly
 	var im := Image.create(32, 4, false, Image.FORMAT_RGBA8)
@@ -90,6 +90,9 @@ func apply(look: int, retro: bool):
 	for m in cones: m.visible = L.dark > 0.3
 	cone_mat.set_shader_parameter("power", 0.10 * L.dark)
 	for p in [["sun_dir", sun.basis.z], ["sun_col", Color(L.smoke_sun)], ["sky_col", Color(L.smoke_sky)]]: puff_mat.set_shader_parameter(p[0], p[1])
+
+func guest(m: ShaderMaterial, s: float, x: float):  # for cars that come and go: call it every frame for the same reflections as the others
+	var h := road.heading(s); m.set_shader_parameter("night", clampf((L.dark - 0.5) * 2.0, 0, 1)); m.set_shader_parameter("wall_col", Color(L.wall)); m.set_shader_parameter("pose", Vector4(fmod(s, 48.0 * 17.0 * 20.0), x, cos(h), sin(h))); m.set_shader_parameter("town", 0.25 + 0.75 * road.city(s))
 
 # ---------------------------------------------------------------- things that happen
 func _drift(n: float) -> Vector3: return Vector3(rng.randf_range(-n, n), rng.randf_range(-n, n), rng.randf_range(-n, n))
@@ -143,10 +146,11 @@ func _emit(dt: float, me: Car, sus: Car):
 		litter_t = 0.0; var s := me.s + rng.randf_range(50, 90); var paper := rng.randf() < 0.3
 		bits.add({p = road.at(s, [-6.2, 7.6, 8.0][rng.randi_range(0, 2)] + rng.randf_range(-0.9, 0.5), 0.05), v = Vector3.ZERO, c = Color(0.86, 0.83, 0.74) if paper else Color(0.50, 0.38, 0.20), life = 6.0, z = 0.24 if paper else 0.12, ax = _drift(1).normalized(), w = 0.0, fall = 2.6, drag = 1.6, y = road.elevation(s), light = true})
 	if g.sliding: for q in [-0.84, 0.84]: _skid(me, q, clampf(0.35 + absf(me.yaw - g.phi) * 3.0, 0, 0.72))
-	else: skid_last.clear()
+	else: for q in [-0.84, 0.84]: skid_last.erase(q)
 
-func _skid(me: Car, q: float, a: float):
-	var p := road.at(me.s, me.x, 0.045) + Basis(Vector3.UP, -road.heading(me.s) - me.yaw) * Vector3(q, 0, 1.5)
+func _skid(me: Car, q: float, a: float): skid(q, me, Vector3(q, 0, 1.5), a)
+func skid(q, c: Car, at: Vector3, a: float):  # one tyre's mark; q names the tyre, and skid_last.erase(q) lifts it off the road
+	var p := road.at(c.s, c.x, 0.045) + Basis(Vector3.UP, -road.heading(c.s) - c.yaw) * at
 	if skid_last.has(q):
 		var d: Vector3 = p - skid_last[q]; var n := d.length()
 		if n < 0.25: return

@@ -101,6 +101,8 @@ def powerups():
         z=np.interp(np.arange(0,len(b)-1,r),np.arange(len(b)),b); z/=abs(z).max(); k=int(at*sr); y[k:k+len(z)]+=g*z
         n=int(.6*sr); a=air[k:k+n]*np.exp(-np.arange(n)/sr*7); y[k:k+n]+=.16*g*a/air.std()*.5
     t=np.arange(len(y))/sr; f=lp(hp(load('squeal_02'),90),1500)[int(5.9*sr):][:len(y)]; y+=.25*f/f.std()*.3*(np.maximum(0,np.sin(2*np.pi*13*t))**4)*np.exp(-t*2.2); save('tyre_burst',level(fade(y,0,.4),-15))
+    # one sniper shot: the close crack of one recording, rolling away into the echo of the other
+    a,e=(hp(load(n),45) for n in('sniper_field','sniper_echo')); a,e=(x[max(0,np.nonzero(abs(x)>abs(x).max()*.2)[0][0]-40):] for x in(a,e)); a=fade(a[:int(.45*sr)],0,.25); e=fade(e[:int(1.35*sr)],0,.5); e[:int(.09*sr)]*=np.linspace(0,1,int(.09*sr)); e*=.55; e[:len(a)]+=a*1.25; save('rifle',level(e,-15))
 
 def siren():
     # Real sirens are electronic too: a square-ish tone sweeping 675 to 1630 Hz, shaped by a horn speaker and heard off the road and barriers

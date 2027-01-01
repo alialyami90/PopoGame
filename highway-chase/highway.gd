@@ -70,6 +70,8 @@ func rebase(s: float) -> Vector3:  # keep coordinates small on long drives
 	return d
 
 # ---------------------------------------------------------------- scenery rules
+static func has_gantry(k: int) -> bool: return k % 9 == 4     # signs across the road, 30 m into the chunk
+static func has_overpass(k: int) -> bool: return k % 17 == 9  # bridge across the road, 24 m into the chunk
 func city(s: float) -> float: return smoothstep(-0.25, 0.35, sin(s / 390.0 + 0.9))
 func hills(s: float, left: bool) -> float: return smoothstep(0.1, 0.8, sin(s / 390.0 + 4.0 + (0.5 if left else 0.0)))
 func ground_h(s: float, d: float, left: bool) -> float:  # d = metres beyond the tarmac edge
@@ -203,8 +205,8 @@ func _chunk(k: int) -> Node3D:
 	if k % 4 != 1: put.call("lamp", frame(s0, MEDIAN))
 	for q in [-3.0, 3.0]:
 		put.call("glow", frame(s0, MEDIAN + q, 10.0))
-	if k % 9 == 4: _gantry(steel, signs, base, s0 + 30)
-	if k % 17 == 9: _overpass(wall, steel, base, s0 + 24)
+	if has_gantry(k): _gantry(steel, signs, base, s0 + 30)
+	if has_overpass(k): _overpass(wall, steel, base, s0 + 24)
 	if k % 5 == 2 and hills(s0, false) < 0.6: _billboard(steel, ads, base, r, s0 + 12, false)
 	if k % 7 == 5 and hills(s0, true) < 0.6: _billboard(steel, ads, base, r, s0 + 30, true)
 	# commit
