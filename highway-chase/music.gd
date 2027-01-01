@@ -31,6 +31,7 @@ func _build():
 	for p in [finger, coin]: p.bus = "Taps"; add_child(p)
 	for n in TAPS: taps[n] = load("res://music/%s.wav" % n)
 	coin.stream = taps.coin; coin.volume_db = -6.0
+	_song("win", false); _song("lose", false)   # now, because a load during a chase makes it stutter
 	for t in ["gold", "night"]: for p in PARTS: ResourceLoader.load_threaded_request("res://music/chase_%s_%s.ogg" % [t, p])   # beside the game, so a chase starts without a hitch
 static var _got := {}
 static func _song(n: String, loop: bool) -> AudioStreamOggVorbis:

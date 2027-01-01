@@ -174,15 +174,18 @@ func _draw_head():
 	if game.screen != "home":
 		var n: Array = {car = ["CAR", Profile.CARS], powerups = ["POWER-UPS", Profile.POWERUPS]}[game.screen]
 		Signs.text(head, Vector2(x, _top() + 68 * u), n[0], 92 * u, Signs.CREAM, Signs.title_font, HORIZONTAL_ALIGNMENT_LEFT, -1, 0.4); Signs.text(head, Vector2(x + 2 * u, _top() + 110 * u), "%d of %d unlocked" % [Profile.count(n[1]), Profile.obtainable(n[1])], 29 * u, Signs.CREAM, Signs.text_font, HORIZONTAL_ALIGNMENT_LEFT, -1, 0.5); return
-	var l: Dictionary = Profile.last; var lines := ["HIGHWAY", "CHASE"] if l.is_empty() else ["SUSPECT", "STOPPED" if l.caught else "GOT AWAY"]
+	var l: Dictionary = Profile.last; var lines: Array = ["HIGHWAY", "CHASE"] if l.is_empty() else ["SUSPECT", "STOPPED"] if l.caught else {wrecked = ["CAR", "WRECKED"], bill = ["CHASE", "CALLED OFF"]}.get(l.get("why", ""), ["SUSPECT", "GOT AWAY"])
 	for s in lines: big = minf(big, Signs.fit(s, big, wide, Signs.title_font))
 	for k in 2: Signs.text(head, Vector2(x - 4 * u, y + big * (0.72 + 0.80 * k)), lines[k], big, Signs.CREAM, Signs.title_font, HORIZONTAL_ALIGNMENT_LEFT, -1, 0.4)
 	var yy := y + big * 1.62; var end := x + Signs.width(lines[1], big, Signs.title_font) * 0.98
 	for k in 3: var a := yy + k * 13 * u; var q := end - k * 4 * u; head.draw_colored_polygon(PackedVector2Array([Vector2(0, a), Vector2(q, a), Vector2(q - 3 * u, a + 10 * u), Vector2(0, a + 10 * u)]), [Signs.RUST, Color("e28a35"), Signs.YELLOW][k])
 	if l.is_empty(): return
-	var say: String = ("Stopped in %s after %.1f km" if l.caught else "You lost them after %s and %.1f km") % [clock(l.seconds), l.metres / 1000.0]
-	Signs.text(head, Vector2(x, yy + 82 * u), say, 33 * u, Signs.CREAM, Signs.text_font, HORIZONTAL_ALIGNMENT_LEFT, -1, 0.5)
-	if l.pay > 0: Signs.text(head, Vector2(x, yy + 124 * u), commas(l.pay) + " coins" + (" and your fastest arrest yet" if l.record else " earned"), 33 * u, Signs.YELLOW, Signs.sign_font, HORIZONTAL_ALIGNMENT_LEFT, -1, 0.5)
+	var how: String = "Stopped in %s after %.1f miles" if l.caught else {wrecked = "Your car gave out after %s and %.1f miles", border = "Over the state line after %s and %.1f miles", bill = "Too much public damage in %s and %.1f miles"}.get(l.get("why", ""), "You lost them after %s and %.1f miles")
+	var say: String = how % [clock(l.seconds), l.metres / Rules.MILE]
+	Signs.text(head, Vector2(x, yy + 82 * u), say, Signs.fit(say, 33 * u, wide, Signs.text_font), Signs.CREAM, Signs.text_font, HORIZONTAL_ALIGNMENT_LEFT, -1, 0.5)
+	var got: String = commas(l.pay) + " coins" + (" and your fastest arrest yet" if l.record else " after $%s of damage" % commas(int(l.bill)) if l.get("fine", 0) > 0 else " earned")
+	if l.pay > 0: Signs.text(head, Vector2(x, yy + 124 * u), got, Signs.fit(got, 33 * u, wide - 214 * u), Signs.YELLOW, Signs.sign_font, HORIZONTAL_ALIGNMENT_LEFT, -1, 0.5)
+	if l.has("stars"): for k in 6: Report.star(head, Vector2(left + wide - (5.5 - k) * 32 * u, yy + 113 * u), 13 * u, Signs.YELLOW if k < l.stars else Color(Signs.CREAM, 0.45), k < l.stars)
 func _draw_purse():
 	var t := commas(int(round(coins_shown))); var z := 52 * u; var w := Signs.width(t, z, Signs.number_font); var x := left + wide - w; var y := _top() + 52 * u
 	Signs.text(purse, Vector2(x, y), t, z, Signs.CREAM, Signs.number_font, HORIZONTAL_ALIGNMENT_LEFT, -1, 0.5); Signs.coin(purse, Vector2(x - 32 * u, y - z * 0.34), 21 * u)

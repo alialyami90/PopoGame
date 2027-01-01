@@ -21,5 +21,5 @@ func _ready():
 	say("taps: open, pick, pick, use, back, open, pick, unlock, back"); m.ui.go("car"); Music.tap(); await wait(0.7); m.ui._choose("trooper"); await wait(0.5); m.ui._choose("sheriff"); await wait(0.6); m.ui._use(); await wait(1.3); m.ui.back(); await wait(0.7); m.ui.go("powerups"); Music.tap(); await wait(0.7); m.ui._choose("pit"); await wait(0.6); m.ui._unlock(); await wait(2.4); m.ui.back(); await wait(1)
 	say("start"); m.ui.start(); await wait(3.0); say("chase, far behind"); await gap(150, 6); say("closing in"); await gap(85, 8); say("on the bumper"); await gap(25, 14)
 	say("pause"); m.ui.pause(); await wait(2.5); m.ui.resume(); await gap(25, 4); say("caught"); m._hurt(2.0, 0.9); await again(); await wait(8); say("menu again")
-	m.ui.start(); await wait(3.0); say("second chase, falling behind"); await gap(210, 8); say("lost"); m.sus.s = m.me.s + 400; await again(); await wait(11.5); say("end")
+	m.ui.start(); await wait(3.0); say("second chase, falling behind"); await gap(210, 8); say("lost"); m.sus.s = m.me.s + 450; await again(); await wait(11.5); say("end")
 	var w := rec.get_recording(); w.save_to_wav("user://%s.wav" % out); DirAccess.remove_absolute(Profile.path); get_tree().quit()

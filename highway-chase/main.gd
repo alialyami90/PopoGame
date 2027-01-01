@@ -2,6 +2,7 @@ extends Node3D
 ## Highway chase proof of concept: driving, suspect, traffic, camera, light and sound.
 
 const LOOKS := Gfx.LOOKS  # colours, light and effects live in gfx.gd
+var wanted := {}; var rules := Rules.new(self); var border := Border.new(); var report := Report.new(); var lunge := 0.0; var calm := 0.0; var fright := 0.0   # the suspect's entry in suspects.gd; lunge = seconds left of a swing at the police car, calm = until the next, fright = still fleeing from a hit
 
 var road := Highway.new(); var me: Car; var sus: Car; var traffic: Array[Car] = []
 var cam := Camera3D.new(); var gfx := Gfx.new()
@@ -21,16 +22,19 @@ func _ready():
 		elif a.begins_with("look="): look = int(a.trim_prefix("look="))
 		elif a.begins_with("shots="): for q in a.trim_prefix("shots=").split(","): shots.append(float(q))
 	_fit_window(); add_child(road); road.setup(); cam.far = 900; cam.near = 0.2; add_child(cam); cam.make_current()
-	me = Car.make("police"); me.s = 110; me.x = 0; me.v = 34; add_child(me)
-	sus = Car.make("suspect"); sus.s = 165; sus.x = 3.7; sus.v = 40; sus.lane = 2; add_child(sus)
+	me = Car.make("hero"); me.s = 110; me.x = 0; me.v = 34; add_child(me)
+	if wanted.is_empty(): wanted = _whom()
+	sus = Car.make(wanted.car); sus.mass = wanted.mass; sus.s = 165; sus.x = 3.7; sus.v = 40; sus.lane = 2; add_child(sus)
 	var kinds := ["sedan", "wagon", "pickup", "sedan", "truck", "wagon", "sedan", "pickup", "sedan", "truck", "wagon", "sedan", "sedan", "pickup"]
 	for i in kinds.size():
 		var c := Car.make(kinds[i], Car.PAINTS[(i * 5 + 1) % Car.PAINTS.size()] if kinds[i] != "truck" else ["d8ccb0", "b9c0b4"][i % 2]); c.dir = 1.0 if i < 8 else -1.0
 		add_child(c); traffic.append(c); _respawn(c, me.s + 40 + i * 42 if i < 8 else me.s + 60 + (i - 8) * 75)
 	add_child(gfx); gfx.setup(self, road); _sounds(); road.fill(me.s); set_look(look); _say("CATCH THE SUSPECT", 3.0)
 	var l2 := CanvasLayer.new(); l2.layer = 1; add_child(l2); hud = load("res://hud.gd").new(); hud.g = self; hud.set_anchors_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; l2.add_child(hud); l2.add_child(thumb)
-	add_child(power); power.setup(self)
+	l2.add_child(report); report.setup(self); add_child(power); power.setup(self); add_child(border); border.setup(self)
 	_camera(1.0)
+
+func _whom() -> Dictionary: var w := Suspects.asked(); return w if not w.is_empty() else Suspects.wanted(4)   # menu.gd picks one by the player's progress
 
 func _fit_window():  # on a PC, a phone-shaped window as tall as the screen allows; --resolution still wins
 	var w := get_window(); var base := Vector2i(540, 960)
@@ -88,7 +92,7 @@ func _process(d: float):
 		var moved := road.rebase(me.s); gfx.rebase(moved)
 	road.update(me.s)
 	me.place(road, dt); sus.place(road, dt); for c in traffic: c.place(road, dt)
-	power.tick(dt); _fx(dt); _camera(dt); gfx.step(dt); audio.update(dt, me, phi, braking, sus, traffic, not (busted and bust_t > 4))
+	power.tick(dt); rules.tick(dt); border.step(); _fx(dt); _camera(dt); gfx.step(dt); audio.update(dt, me, phi, braking, sus, traffic, not (busted and bust_t > 4))
 	if not shots.is_empty():
 		# screenshot tests only (needs --fixed-fps): skip drawing until just before each capture
 		RenderingServer.render_loop_enabled = time > shots[0] - 0.25
@@ -114,7 +118,7 @@ func _drive(dt: float):
 	var top := 55.0; var acc: float = 9.5 * (1.0 - pow(me.v / top, 2)) if not brake else -15.0
 	if hand: acc = -5.0
 	if busted: acc = clampf((min(sus.s - 13 - me.s, 60) * 0.5 + sus.v - me.v) * 2, -12, 6)
-	acc = power.pace(acc)
+	acc = rules.pace(power.pace(acc))
 	me.v = max(0.0, me.v + acc * dt - absf(me.yaw - phi) * 9 * dt)
 	# heading swings first, the heavy car's path follows: that lag is the slide
 	var k := road.curvature(me.s); var out := -k * me.v * 0.22; var auth := clampf(me.v / 12, 0, 1) * (0.62 - 0.0055 * me.v)
@@ -126,7 +130,8 @@ func _drive(dt: float):
 	var into := Contact.wall(me); var scrape := into != 0.0
 	if scrape:
 		var side := signf(into); var imp := maxf(0.0, sin(phi) * me.v * side); me.x -= into
-		if imp > 2.5: _bang(imp * 0.10, 1); _pop_cap(me, 0 if side < 0 else 1)
+		rules.scrape(dt)
+		if imp > 2.5: rules.wall(imp); _bang(imp * 0.10, 1); _pop_cap(me, 0 if side < 0 else 1)
 		if phi * side > 0: phi = -phi * 0.3
 		# whichever end touches is pushed away from the wall: the nose swings out, or the tail does
 		me.yaw = me.yaw * (0.3 if imp > 2.5 else 0.8) - (side * 0.02 if me.yaw * side > 0 else 0.0); me.v = max(minf(me.v, 8.0), me.v - 5 * dt - imp * 0.5)
@@ -142,16 +147,25 @@ func _suspect(dt: float):
 		if bust_t > 9: busted = false; damage = 0; sus.s = me.s + 190; sus.lane = _pick_lane(sus, 1, 40); sus.x = Highway.LANES[sus.lane]; sus.vx = 0; sus.yaw = 0; sus.wobble = 0; sus.twist = 0; sus.v = 46; sus.mat.set_shader_parameter("hurt", 0.0); _say("NEW SUSPECT SPOTTED", 2.6)
 		return
 	var nerve := 0.5 + 0.5 * sin(time * 0.37) # bolder and sloppier in waves, so you get chances
-	var goal := 41.5 + 7.0 * nerve - damage * 4.0 + clampf((38 - gap) * 0.14, -9, 4) - clampf((gap - 200) * 0.06, 0, 12)  # never so far off that it leaves the built road
-	if fmod(time, 2.6) < dt: sus.lane = _pick_lane(sus, clampi(sus.lane + rng.randi_range(-1, 1), 0, 2), 60)
+	var goal: float = wanted.pace + wanted.swing * nerve - damage * 4.0 + clampf((38 - gap) * 0.14, -wanted.ease, 4) - clampf((gap - 300) * 0.2, 0, 20)  # never so far off that it leaves the built road
+	if fmod(time, wanted.every) < dt: sus.lane = _pick_lane(sus, clampi(sus.lane + rng.randi_range(-1, 1), 0, 2), 60)
 	if not _free(sus, sus.lane, 42, 0): sus.lane = _pick_lane(sus, sus.lane, 60)
-	if gap < 14 and gap > 4 and fmod(time, 1.3) < dt: sus.lane = _pick_lane(sus, 0 if me.x > sus.x else 2, 40)
+	if wanted.dodge > 0 and gap < 14 and gap > 4 and fmod(time, wanted.dodge) < dt: sus.lane = _pick_lane(sus, 0 if me.x > sus.x else 2, 40)
 	if not _free(sus, sus.lane, 15, 0): goal = 30
+	fright -= dt; if fright > 0: goal += wanted.flee
+	if wanted.nervous and fmod(time, 7.0) < 0.9: goal = minf(goal, 25.0)
 	if gap < -4: goal = max(goal, me.v + 9) # never lets itself drop behind
 	goal = power.suspect_goal(goal)
 	sus.v += clampf(goal - sus.v, -13 * dt, 10 * dt); var old := sus.vx
-	var tv: float = clampf((Highway.LANES[sus.lane] - sus.x) * 1.9, -8, 8); sus.vx = lerpf(sus.vx, tv, 1 - exp(-3.2 * dt)); sus.x += sus.vx * dt; sus.s += sus.v * dt
+	var tv: float = clampf((Highway.LANES[sus.lane] - sus.x) * 1.9, -8, 8)
+	if _lunging(gap, dt): tv = signf(me.x - sus.x) * 9.0
+	sus.vx = lerpf(sus.vx, tv, 1 - exp(-3.2 * dt)); sus.x += sus.vx * dt; sus.s += sus.v * dt
 	sus.steer = clampf((sus.vx - old) / max(dt, 0.001) * 0.035, -1, 1); sus.yaw = lerpf(sus.yaw, sus.vx / max(sus.v, 10) * 1.9 + sus.steer * 0.05, 1 - exp(-7 * dt)); _keep_in(sus)
+
+func _lunging(gap: float, dt: float) -> bool:  # the worst suspects swing into a police car that comes alongside
+	calm -= dt; lunge -= dt
+	if wanted.ram and calm <= 0 and absf(gap) < 4.5 and absf(me.x - sus.x) < 4.6 and rules.over == "": lunge = 0.7; calm = 3.2
+	return lunge > 0
 
 func _traffic(dt: float):
 	# when cars fill all three lanes ahead, they make way for the siren: our lane speeds up and the others drop back
@@ -199,13 +213,15 @@ func _collide(_dt: float):
 	else:
 		var f := _meet(me, sus)
 		if f > 0.4 and not busted and hit_cd <= 0:
-			hit_cd = 0.5; gfx.crash(me, sus, clampf(f * 0.06, 0.15, 1)); _hurt(0.09 + clampf(f * 0.012, 0, 0.16), 0.5 + f * 0.05)
+			hit_cd = 0.5; gfx.crash(me, sus, clampf(f * 0.06, 0.15, 1))
+			if lunge > 0: lunge = 0.0; rules.rammed(); _bang(0.5 + f * 0.05, 2)
+			else: fright = 2.5; rules.blow(f); _hurt(0.09 + clampf(f * 0.012, 0, 0.16), 0.5 + f * 0.05)
 	for k in traffic.size():
 		var c := traffic[k]
 		if c.dir < 0: continue
 		for a in [me, sus] + unit:
 			var hard := _meet(a, c)
-			if a == me and hard > 0.6 and hit_cd <= 0: hit_cd = 0.4; _bang(clampf(0.25 + hard * 0.05, 0, 0.9), 1); gfx.crash(me, c, clampf(hard * 0.06, 0.1, 0.7)); _pop_cap(c, rng.randi_range(0, 3))
+			if a == me and hard > 0.6 and hit_cd <= 0: hit_cd = 0.4; rules.hit(hard); _bang(clampf(0.25 + hard * 0.05, 0, 0.9), 1); gfx.crash(me, c, clampf(hard * 0.06, 0.1, 0.7)); _pop_cap(c, rng.randi_range(0, 3))
 		for q in range(k + 1, traffic.size()): if traffic[q].dir > 0: _meet(c, traffic[q])
 	# parting two cars may have pushed one into a third, or into a barrier: settle the whole group
 	var all: Array = [me, sus] + unit + traffic.filter(func(c): return c.dir > 0)
@@ -218,10 +234,10 @@ func _collide(_dt: float):
 		if clear: break
 	for c in all: c.x -= Contact.wall(c)
 func _let_go():  # while the suspect slides after a PIT, slide.gd moves it and keeps it off the barriers; a wreck at rest cannot be pushed
-	sus.loose = power.slide != null or power.wrecked; sus.mass = 1e6 if power.wrecked and power.slide == null else 1.0
+	sus.loose = power.slide != null or power.wrecked; sus.mass = 1e6 if power.wrecked and power.slide == null else wanted.mass
 
 func _hurt(d: float, f: float, cap := true):  # damages the suspect's car by d (1 = wrecked) with a hit of force f; cap = a hubcap may fly off
-	damage += d; _bang(f, 2); sus.mat.set_shader_parameter("hurt", clampf(damage, 0, 1))
+	damage += d * wanted.harm; _bang(f, 2); sus.mat.set_shader_parameter("hurt", clampf(damage, 0, 1))
 	if cap: _pop_cap(sus, rng.randi_range(0, 3))
 	if damage >= 1.0 and not busted: busted = true; bust_t = 0; _say("SUSPECT STOPPED", 4.0)
 func _bang(f: float, n: int):

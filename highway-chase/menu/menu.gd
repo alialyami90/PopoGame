@@ -6,7 +6,7 @@ enum {PARKED, LAUNCH, CHASE, OVER}
 const SPOT := 340.0          # where the car is parked: far enough in to have road behind it
 const PARK_X := 6.15
 const LAUNCH_TIME := 2.1
-const LOST := 300.0          # metres ahead at which the suspect has got away
+const LINGER := 2.6          # seconds to see what happened before a lost chase ends
 # camera for each screen: point on the car's frame (right, up, ahead), degrees round it, degrees up, distance, view width in degrees, tallest it stands on a screen 720 wide
 const VIEWS := {
 	home = [Vector3(0.0, 0.80, 0.45), 30.0, 7.0, 10.0, 31.0, 270.0],
@@ -14,11 +14,9 @@ const VIEWS := {
 	powerups = [Vector3(0.0, 0.9, 0.4), 158.0, 14.0, 9.2, 36.0, 260.0]}
 
 class LongRoad extends Highway:  # keeps road behind the car while the menu camera looks back at it
-	var back := 6; var first := true
-	func update(s: float):
-		if back <= 1: super.update(s); return
-		for k in range(maxi(0, int(s / CHUNK) - back), int(s / CHUNK) + AHEAD): if not chunks.has(k): chunks[k] = _chunk(k)
-	func fill(s: float): update(SPOT if back > 1 else s)
+	var back := 6
+	func update(s: float): build(maxi(0, int(s / CHUNK) - back), int(s / CHUNK), int(s / CHUNK) + AHEAD)
+	func fill(_s: float): for k in range(maxi(0, int(SPOT / CHUNK) - back), int(SPOT / CHUNK) + AHEAD): _chunk(k)
 
 class QuietLights extends Gfx:  # the police lights stay off while the car is parked, apart from a short show for a new one
 	var off := true
@@ -52,6 +50,7 @@ func _ready():
 	sus.s = me.s + 900; sus.visible = false; _in_chase(false)
 	var layer := CanvasLayer.new(); layer.layer = 2; add_child(layer); ui = load("res://menu/menu_ui.gd").new(); ui.game = self; layer.add_child(ui)
 	fill.omni_range = 9; fill.light_color = Color("ffe2bd"); fill.light_specular = 0.2; add_child(fill); _hush(-80.0); _camera(0.0); Music.menu()
+	var warm := Warmup.new(); add_child(warm); warm.run(self)
 func _hush(db: float): AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Game"), db)   # the car sounds, not the music
 
 func _in_chase(on: bool):
@@ -61,7 +60,7 @@ func _in_chase(on: bool):
 # ---------------------------------------------------------------- dressing the car
 func wear(id: String):
 	if id == shown_car: return
-	shown_car = id; me.mat.set_shader_parameter("albedo_tex", load("res://models/police_albedo.png" if id == "standard" else "res://models/skins/%s.png" % id))
+	shown_car = id; me.wear(id, Profile.arrests)
 
 # ---------------------------------------------------------------- from menu to chase and back
 func start_chase():
@@ -70,14 +69,15 @@ func start_chase():
 	# the cut to the new camera hides this: clear the lanes, and bring the suspect up from behind
 	var n := 0
 	for c in traffic: if c.dir > 0 and c.s < me.s + 150: _respawn(c, me.s + 170 + n * 46); n += 1
-	sus.visible = true; sus.s = me.s - 58; sus.x = Highway.LANES[0]; sus.lane = 0; sus.v = 52; sus.vx = 0; sus.yaw = 0; damage = 0; busted = false
+	sus.visible = true; sus.s = me.s - 58; sus.x = Highway.LANES[0]; sus.lane = 0; sus.v = 52; sus.vx = 0; sus.yaw = 0; damage = 0; busted = false; report.open()
 
-func _begin_count(): chase_t = 0.0; start_s = me.s
+func _whom() -> Dictionary: var w := Suspects.asked(); return w if not w.is_empty() else super() if direct else Suspects.pick(Profile.arrests, "everything" in OS.get_cmdline_user_args() or OS.has_feature("everything"))
+func _begin_count(): chase_t = 0.0; start_s = me.s; if not direct: rules.start()
 func finish(caught: bool):
 	if ended: return
 	if caught: Music.win()
 	else: Music.lose()
-	ended = true; mode = OVER; Profile.finish_chase(caught, chase_t, me.s - start_s); _leave()
+	ended = true; mode = OVER; Profile.finish_chase(caught, chase_t, me.s - start_s, {stars = wanted.stars, text = wanted.text, pay = wanted.pay, bill = rules.bill, why = rules.over}); _leave()
 func abandon():
 	if ended: return
 	ended = true; Profile.last = {}; _leave()
@@ -89,18 +89,19 @@ func _process(d: float):
 	if mode == LAUNCH:
 		launch_t += dt
 		if launch_t >= LAUNCH_TIME:
-			mode = CHASE; _in_chase(true); _begin_count(); time = maxf(time, 0.0); _say("CATCH THE SUSPECT", 2.4)
+			mode = CHASE; _in_chase(true); _begin_count(); time = maxf(time, 0.0)
 			if road is LongRoad: road.back = 1
 	super(d)
 	if mode == CHASE:
-		if busted: Music.win()   # the moment the car stops, before the result comes up
-		else: var w = get("wanted"); Music.follow(sus.s - me.s, damage, w.stars if w else 1)   # wanted: the star level, where the game has one
+		if busted: Music.win()   # the moment the chase is decided, before the result comes up
+		elif rules.over != "": Music.lose()
+		else: Music.follow(sus.s - me.s, damage, wanted.stars)
 	if direct: return
 	_hush(lerpf(-80.0, 0.0, clampf(launch_t * 2.5, 0, 1) ** 0.3) if mode != PARKED else -80.0)
 	if mode == CHASE:
-		if not busted and not power.wrecked: chase_t += dt   # a PIT that ends the chase takes a few seconds to come to rest
+		if not busted and not power.wrecked and rules.over == "": chase_t += dt   # a PIT that ends the chase takes a few seconds to come to rest
 		if busted and bust_t > 3.0: finish(true)
-		elif not busted and not power.wrecked and sus.s - me.s > LOST: _say("SUSPECT GOT AWAY", 3.0); finish(false)
+		elif rules.over_t > LINGER: finish(false)
 
 # ---------------------------------------------------------------- main.gd, held still while parked
 func _drive(dt: float):
