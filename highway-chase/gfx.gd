@@ -18,6 +18,8 @@ var puffs := Pool.new(); var hot := Pool.new(); var bits := Pool.new(); var puff
 var skids := MultiMesh.new(); var skid_i := 0; var skid_last := {}
 var smoke_t := 0.0; var air_t := 0.0; var litter_t := 0.0
 var slow_t := 0.0; var level := 0          # automatic quality: 0 = full, higher = cheaper
+var preparing := false                     # warm.gd is at work, so slow pictures say nothing about this phone
+const NOTE := "user://quality.txt"; static var reached := -1   # the step this phone settled on, so that each chase does not have to find it again
 
 class Pool:  # fixed number of particles, moved here and drawn with a single draw call
 	var mm := MultiMesh.new(); var list: Array[Dictionary] = []; var next := 0; var live := 0
@@ -32,6 +34,9 @@ class Pool:  # fixed number of particles, moved here and drawn with a single dra
 func setup(game, r: Highway):
 	g = game; road = r; rng.seed = 11; _world(); _lights(); _particles()
 	var layer := CanvasLayer.new(); layer.layer = 0; add_child(layer); var c := ColorRect.new(); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.material = grade; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; layer.add_child(c)
+	if OS.has_feature("mobile"):
+		if reached < 0: reached = clampi(int(FileAccess.get_file_as_string(NOTE)) - 1, 0, 4) if FileAccess.file_exists(NOTE) else 0   # a new start tries one step better
+		for k in reached: _cheaper()
 
 func _world():
 	sky_mat.shader = load("res://shaders/sky.gdshader"); sky_mat.set_shader_parameter("skyline", load("res://textures/skyline.png")); sky_mat.set_shader_parameter("clouds", load("res://textures/clouds.png"))
@@ -223,8 +228,11 @@ func _finish(me: Car):  # tell the finishing pass where the road, our car and th
 
 func _pace(dt: float):  # phones differ a lot: if this one can't hold 50 frames a second, give up the costliest things first
 	slow_t = maxf(0.0, slow_t + (dt if dt > 0.020 else -dt * 0.5))
+	if preparing: slow_t = 0.0
 	if slow_t < 2.5 or level > 3 or g.time < 4.0: return
-	slow_t = 0.0; level += 1; var vp := get_viewport()
+	slow_t = 0.0; _cheaper(); reached = level; var f := FileAccess.open(NOTE, FileAccess.WRITE); if f: f.store_string(str(level))
+func _cheaper():
+	level += 1; var vp := get_viewport()
 	match level:
 		1: vp.scaling_3d_scale = 0.72
 		2: grade.set_shader_parameter("rich", false)

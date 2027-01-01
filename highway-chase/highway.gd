@@ -130,13 +130,33 @@ func _make_kit():
 	var gq := QuadMesh.new(); gq.size = Vector2(3.4, 3.4); gq.material = mats.glow; kit.glow = gq
 
 # ---------------------------------------------------------------- chunks
-func update(s: float):
-	var k0 := int(max(0.0, s - CHUNK * 1.0) / CHUNK); var made := 0
-	for k in chunks.keys(): if k < k0: chunks[k].queue_free(); chunks.erase(k)
-	for k in range(k0, int(s / CHUNK) + AHEAD):
-		if not chunks.has(k) and (made < 1 or chunks.size() < 4): chunks[k] = _chunk(k); made += 1
-func fill(s: float):
-	for q in AHEAD + 2: update(s)
+# A chunk takes long enough to work out to miss a frame on a phone. So a second thread does the thinking (_plan), and the
+# main thread then puts the finished pieces in place, one per frame. That happens 500 m ahead, behind the haze.
+var twin: Highway; var job := -1; var job_k := -1; var plan := {}; var pieces: Array[Callable] = []
+
+func update(s: float): build(int(maxf(0.0, s - CHUNK) / CHUNK), int(s / CHUNK), int(s / CHUNK) + AHEAD)
+func fill(s: float):  # everything at once, for when nobody is watching
+	for k in range(int(maxf(0.0, s - CHUNK) / CHUNK), int(s / CHUNK) + AHEAD): if not chunks.has(k): _chunk(k)
+func build(from: int, here: int, to: int):  # call every frame: chunks from..to-1 should exist, and the car is in chunk `here`
+	for k in chunks.keys():
+		if k >= from: continue
+		if k == job_k: pieces.clear()
+		chunks[k].queue_free(); chunks.erase(k); break
+	if not pieces.is_empty(): pieces.pop_front().call(); return
+	if job >= 0:
+		if not WorkerThreadPool.is_task_completed(job) and job_k > here + 4: return
+		_join(); if job_k >= from and not chunks.has(job_k): _place(job_k, plan)
+		return
+	for k in range(from, to):
+		if chunks.has(k): continue
+		if k <= here + 4: _chunk(k); return   # far too late to be polite
+		if twin == null: twin = Highway.new()
+		_extend((k + 2) * CHUNK + 400.0); twin.px = px.duplicate(); twin.pz = pz.duplicate(); twin.ph = ph.duplicate(); twin.ox = ox; twin.oz = oz   # its own copy, so the two threads never share the path
+		job_k = k; plan = {}; job = WorkerThreadPool.add_task(twin._plan.bind(k, plan), false, "road"); return
+func _join(): if job >= 0: WorkerThreadPool.wait_for_task_completion(job); job = -1
+func _notification(what: int):
+	if what == NOTIFICATION_PREDELETE: _join(); if twin: twin.free()
+
 func set_night(on: bool):
 	night = on; night_nodes = night_nodes.filter(func(n): return is_instance_valid(n))
 	for n in night_nodes: n.visible = on
@@ -151,8 +171,9 @@ func _extrude(mb: Mb, base: Vector3, s0: float, prof: Array, uscale: float, seg 
 			var nn := Vector2(-(q.y - p.y), q.x - p.x).normalized(); var n3 := (ra * (-nn.x if mirror else nn.x) + Vector3.UP * nn.y).normalized()
 			mb.quad(at(a, xp, p.y) - base, at(a, xq, q.y) - base, at(b, xq, q.y) - base, at(b, xp, p.y) - base, n3, Vector2(a * uscale, p.z), Vector2(a * uscale, q.z), Vector2(b * uscale, q.z), Vector2(b * uscale, p.z), col, col)
 
-func _chunk(k: int) -> Node3D:
-	var s0 := k * CHUNK; var base := at(s0); var node := Node3D.new(); node.position = base; add_child(node)
+func _chunk(k: int): var p := {}; _plan(k, p); _place(k, p); while not pieces.is_empty(): pieces.pop_front().call()
+func _plan(k: int, out: Dictionary):  # runs on the second thread: work out shapes only, no nodes, meshes or materials
+	var s0 := k * CHUNK; var base := at(s0)
 	var r := RandomNumberGenerator.new(); r.seed = k * 7919 + 13
 	var c := city(s0 + 24); var road := Mb.new(); var wall := Mb.new(); var ground := Mb.new(); var steel := Mb.new(); var plain := Mb.new(); var bld := Mb.new(); var ads := Mb.new(); var signs := Mb.new()
 	var inst := {}  # kit name -> Array[Transform3D]
@@ -211,19 +232,25 @@ func _chunk(k: int) -> Node3D:
 	if has_overpass(k): _overpass(wall, steel, base, s0 + 24)
 	if k % 5 == 2 and hills(s0, false) < 0.6: _billboard(steel, ads, base, r, s0 + 12, false)
 	if k % 7 == 5 and hills(s0, true) < 0.6: _billboard(steel, ads, base, r, s0 + 30, true)
-	# commit
-	var far := ArrayMesh.new(); road.commit(far, mats.road); ground.commit(far, mats.ground)
-	var near := ArrayMesh.new(); wall.commit(near, mats.wall); steel.commit(near, mats.steel); plain.commit(near, mats.plain); bld.commit(near, mats.building); ads.commit(near, mats.ads); signs.commit(near, mats.signs)
-	var f := MeshInstance3D.new(); f.mesh = far; f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; node.add_child(f)
-	var g := MeshInstance3D.new(); g.mesh = near; node.add_child(g)
+	out.far = [[road, "road"], [ground, "ground"]]; out.near = [[wall, "wall"], [steel, "steel"], [plain, "plain"], [bld, "building"], [ads, "ads"], [signs, "signs"]]; out.many = {}
 	for n in inst:
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = kit[n]; mm.instance_count = inst[n].size()
-		for q in inst[n].size(): mm.set_instance_transform(q, inst[n][q])
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; node.add_child(mi)
-		if n == "grass": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 130
-		if n == "glow": mi.visible = night; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; night_nodes.append(mi)
-	if night_nodes.size() > 80: night_nodes = night_nodes.filter(func(q): return is_instance_valid(q))
-	return node
+		var f := PackedFloat32Array()
+		for t: Transform3D in inst[n]: f.append_array([t.basis.x.x, t.basis.y.x, t.basis.z.x, t.origin.x, t.basis.x.y, t.basis.y.y, t.basis.z.y, t.origin.y, t.basis.x.z, t.basis.y.z, t.basis.z.z, t.origin.z])
+		out.many[n] = f
+
+func _place(k: int, p: Dictionary):
+	var node := Node3D.new(); node.position = at(k * CHUNK); add_child(node); chunks[k] = node
+	for part in ["far", "near"]:
+		var mesh := ArrayMesh.new(); var i := MeshInstance3D.new(); if part == "far": i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for l in p[part]: if not l[0].v.is_empty(): pieces.append(func(): l[0].commit(mesh, mats[l[1]]))
+		pieces.append(func(): i.mesh = mesh; node.add_child(i))
+	pieces.append(func():
+		for n in p.many:
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = kit[n]; mm.instance_count = p.many[n].size() / 12; mm.buffer = p.many[n]
+			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; node.add_child(mi)
+			if n == "grass": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 130
+			if n == "glow": mi.visible = night; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; night_nodes.append(mi)
+		if night_nodes.size() > 80: night_nodes = night_nodes.filter(func(q): return is_instance_valid(q)))
 
 func _t(base: Vector3, s: float, x: float, h: float, yaw := 0.0) -> Transform3D:
 	var t := frame(s, x, h, yaw); t.basis = Basis(Vector3.UP, -heading(s) - yaw); t.origin -= base; return t
