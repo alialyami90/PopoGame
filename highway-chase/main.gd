@@ -43,7 +43,7 @@ func _sounds(): add_child(audio); audio.setup(sus); snd = audio.snd
 
 func _say(t: String, d: float): msg = t; msg_t = d
 func _respawn(c: Car, at_s: float):
-	c.s = at_s; c.lane = rng.randi_range(0, 2); c.cruise = rng.randf_range(23, 29) if c.kind != "truck" else 22.0; c.v = c.cruise; c.yaw = 0; c.vx = 0; c.wobble = 0
+	c.s = at_s; c.lane = rng.randi_range(0, 2); c.cruise = rng.randf_range(23, 29) if c.kind != "truck" else 22.0; c.v = c.cruise; c.yaw = 0; c.vx = 0; c.wobble = 0; c.twist = 0
 	if c.dir > 0:
 		for q in 3:
 			var ok := true
@@ -117,21 +117,24 @@ func _drive(dt: float):
 	var k := road.curvature(me.s); var out := -k * me.v * 0.22; var auth := clampf(me.v / 12, 0, 1) * (0.62 - 0.0055 * me.v)
 	me.yaw += (input_steer * auth * (2.0 if hand else 1.0) * 1.5 + out - me.yaw * (2.4 if not hand else 0.7)) * dt
 	phi = lerpf(phi, me.yaw, 1 - exp(-(5.2 if not hand else 1.5) * dt)) + out * dt * 0.5
+	me.yaw += me.twist * dt; me.twist *= exp(-6.0 * dt)
 	me.yaw = clampf(me.yaw, -0.75, 0.75); me.x += sin(phi) * me.v * dt; me.s += cos(phi) * me.v * dt
 	sliding = absf(me.yaw - phi) > 0.055 and me.v > 12 or (brake and me.v > 14)
-	var lo := -5.75; var hi := 7.55; var scrape := false
-	if me.x < lo or me.x > hi:
-		var side := signf(me.x); var imp := absf(sin(phi) * me.v); me.x = clampf(me.x, lo, hi); scrape = true
+	var into := Contact.wall(me); var scrape := into != 0.0
+	if scrape:
+		var side := signf(into); var imp := maxf(0.0, sin(phi) * me.v * side); me.x -= into
 		if imp > 2.5: _bang(imp * 0.10, 1); _pop_cap(me, 0 if side < 0 else 1)
-		phi = -phi * 0.3; me.yaw = me.yaw * 0.3 - side * 0.02; me.v = max(8.0, me.v - 5 * dt - imp * 0.5)
+		if phi * side > 0: phi = -phi * 0.3
+		# whichever end touches is pushed away from the wall: the nose swings out, or the tail does
+		me.yaw = me.yaw * (0.3 if imp > 2.5 else 0.8) - (side * 0.02 if me.yaw * side > 0 else 0.0); me.v = max(minf(me.v, 8.0), me.v - 5 * dt - imp * 0.5)
 		if me.v > 10: gfx.scrape(me, side)
 	audio.scraping = scrape and me.v > 10
 
 func _suspect(dt: float):
-	var gap := sus.s - me.s
+	var gap := sus.s - me.s; sus.settle(dt)
 	if busted:
-		bust_t += dt; sus.v = move_toward(sus.v, 0, 9 * dt); var t := 6.9; sus.vx = (t - sus.x) * 1.1 * clampf(sus.v / 8, 0, 1); sus.x += sus.vx * dt; sus.s += sus.v * dt; sus.yaw = lerpf(sus.yaw, 0.16 if sus.v < 12 else sus.vx * 0.05, dt * 3)
-		if bust_t > 9: busted = false; damage = 0; sus.s = me.s + 190; sus.x = 0; sus.lane = 1; sus.v = 46; sus.mat.set_shader_parameter("hurt", 0.0); _say("NEW SUSPECT SPOTTED", 2.6)
+		bust_t += dt; sus.v = move_toward(sus.v, 0, 9 * dt); var t := 6.9; sus.vx = (t - sus.x) * 1.1 * clampf(sus.v / 8, 0, 1); sus.x += sus.vx * dt; sus.s += sus.v * dt; sus.x -= Contact.wall(sus); sus.yaw = lerpf(sus.yaw, 0.16 if sus.v < 12 else sus.vx * 0.05, dt * 3)
+		if bust_t > 9: busted = false; damage = 0; sus.s = me.s + 190; sus.lane = _pick_lane(sus, 1, 40); sus.x = Highway.LANES[sus.lane]; sus.vx = 0; sus.wobble = 0; sus.twist = 0; sus.v = 46; sus.mat.set_shader_parameter("hurt", 0.0); _say("NEW SUSPECT SPOTTED", 2.6)
 		return
 	var nerve := 0.5 + 0.5 * sin(time * 0.37) # bolder and sloppier in waves, so you get chances
 	var goal := 41.5 + 7.0 * nerve - damage * 4.0 + clampf((38 - gap) * 0.14, -9, 4)
@@ -141,36 +144,72 @@ func _suspect(dt: float):
 	if not _free(sus, sus.lane, 15, 0): goal = 30
 	if gap < -4: goal = max(goal, me.v + 9) # never lets itself drop behind
 	sus.v += clampf(goal - sus.v, -13 * dt, 10 * dt); var old := sus.vx
-	var tv: float = clampf((Highway.LANES[sus.lane] - sus.x) * 1.9, -8, 8); sus.vx = lerpf(sus.vx, tv, 1 - exp(-3.2 * dt)); sus.x = clampf(sus.x + sus.vx * dt, -5.8, 7.5); sus.s += sus.v * dt
-	sus.steer = clampf((sus.vx - old) / max(dt, 0.001) * 0.035, -1, 1); sus.yaw = lerpf(sus.yaw, sus.vx / max(sus.v, 10) * 1.9 + sus.steer * 0.05, 1 - exp(-7 * dt))
+	var tv: float = clampf((Highway.LANES[sus.lane] - sus.x) * 1.9, -8, 8); sus.vx = lerpf(sus.vx, tv, 1 - exp(-3.2 * dt)); sus.x += sus.vx * dt; sus.s += sus.v * dt
+	sus.steer = clampf((sus.vx - old) / max(dt, 0.001) * 0.035, -1, 1); sus.yaw = lerpf(sus.yaw, sus.vx / max(sus.v, 10) * 1.9 + sus.steer * 0.05, 1 - exp(-7 * dt)); _keep_in(sus)
 
 func _traffic(dt: float):
+	# when cars fill all three lanes ahead, they make way for the siren: our lane speeds up and the others drop back
+	var full := {}
+	for o in traffic: if o.dir > 0 and o.s > me.s - 4 and o.s < me.s + 45: full[o.lane] = true
+	var jam := full.size() == 3
 	for c in traffic:
-		c.wobble = lerpf(c.wobble, 0, dt * 2.0)
+		c.settle(dt)
 		if c.dir > 0:
 			var goal := c.cruise
+			if jam and absf(c.s - me.s - 20) < 45: goal += 8.0 if absf(c.x - me.x) < 2 else -5.0
 			for o in traffic: if o != c and o.dir > 0 and absf(o.x - c.x) < 2 and o.s > c.s and o.s - c.s < 20: goal = min(goal, o.v - 2)
-			c.v = move_toward(c.v, goal, 5 * dt); var tv := clampf((Highway.LANES[c.lane] - c.x) * 0.9, -2.2, 2.2); c.vx = lerpf(c.vx, tv, 1 - exp(-2.2 * dt)); c.x = clampf(c.x + c.vx * dt, -5.8, 7.5); c.yaw = c.vx / max(c.v, 8) * 1.2; c.s += c.v * dt
+			var stop := 5.0
+			for o in [me, sus]:  # brake for a slow or stopped chase car ahead
+				var room: float = o.s - c.s - o.box.y - c.box.y - 2.0
+				if o.v < c.v and absf(o.x - c.x) < 2.1 and o.s > c.s and room < pow(c.v - o.v, 2) / 14.0 + 3.0: goal = min(goal, maxf(0.0, o.v - 1.0)); stop = 10.0
+			c.v = move_toward(c.v, goal, stop * dt); var tv := clampf((Highway.LANES[c.lane] - c.x) * 0.9, -2.2, 2.2); c.vx = lerpf(c.vx, tv, 1 - exp(-2.2 * dt)); c.x += c.vx * dt; c.yaw = c.vx / max(c.v, 8) * 1.2; c.s += c.v * dt; _keep_in(c)
 			if c.s < me.s - 60 or c.s > me.s + 620: _respawn(c, me.s + rng.randf_range(380, 480))
 		else:
 			c.s -= c.v * dt
 			if c.s < me.s - 40: _respawn(c, me.s + rng.randf_range(440, 560))
 
+func _keep_in(c: Car):  # the other cars slide along the barriers
+	var into := Contact.wall(c)
+	if into != 0.0: c.x -= into; c.vx = minf(c.vx, 0.0) if into > 0 else maxf(c.vx, 0.0)
+
+func _speed(c: Car) -> Vector2: return Vector2(sin(phi), cos(phi)) * me.v if c == me else Vector2(c.vx, c.v)  # across, along
+func _shove(c: Car, to: Vector2, turn: float):  # a hit changes a car's speed and direction, and swings it round a little
+	if c == me:
+		me.v = maxf(to.length() if to.y > 0 else 0.0, 0.0); phi = clampf(atan2(to.x, maxf(to.y, 1.0)), -0.5, 0.5)
+	else: c.vx = clampf(to.x, -7, 7); c.v = maxf(to.y, 0.0)
+	c.twist = clampf(c.twist + turn * 0.6, -3.2, 3.2)
+func _meet(a: Car, b: Car) -> float:  # keeps two cars apart and passes the blow between them; returns how hard they met
+	var hit := Contact.touch(a, b)
+	if hit.is_empty(): return -1.0
+	var r := Contact.knock(a, b, hit, _speed(a), _speed(b)); Contact.part(a, b, hit)
+	if r.closing > 0.0: _shove(a, r.va, r.ta); _shove(b, r.vb, r.tb)
+	return r.closing
+
 func _collide(_dt: float):
-	if not busted and absf(sus.s - me.s) < me.half + sus.half and absf(sus.x - me.x) < 1.95:
-		var rel := absf(me.v - sus.v) + absf(sin(phi) * me.v - sus.vx) * 0.8; var side := signf(sus.x - me.x + 0.001); var behind := sus.s > me.s
-		if absf(sus.x - me.x) > 1.5: sus.vx += side * 4.5; me.x -= side * 0.12; phi -= side * 0.02
-		else: var m := me.v; me.v = min(me.v, sus.v) - 2.5; sus.v = max(sus.v, m) + (2.0 if behind else 0.0); me.s = sus.s - (me.half + sus.half + 0.05) * (1 if behind else -1); sus.vx += rng.randf_range(-4, 4)
-		if hit_cd <= 0: hit_cd = 0.5; damage += 0.09 + clampf(rel * 0.012, 0, 0.16); _bang(0.5 + rel * 0.05, 2); gfx.crash(me, sus, clampf(rel * 0.06, 0.15, 1)); _pop_cap(sus, rng.randi_range(0, 3)); sus.mat.set_shader_parameter("hurt", clampf(damage, 0, 1))
-		if damage >= 1.0: busted = true; bust_t = 0; _say("SUSPECT STOPPED", 4.0)
-	for c in traffic:
+	var f := _meet(me, sus)
+	if f >= 0.0 and not busted and hit_cd <= 0 and f > 0.4:
+		hit_cd = 0.5; gfx.crash(me, sus, clampf(f * 0.06, 0.15, 1)); _hurt(0.09 + clampf(f * 0.012, 0, 0.16), 0.5 + f * 0.05)
+	for k in traffic.size():
+		var c := traffic[k]
 		if c.dir < 0: continue
 		for a in [me, sus]:
-			if absf(c.s - a.s) < c.half + a.half and absf(c.x - a.x) < 1.95:
-				var side := signf(c.x - a.x + 0.001)
-				if absf(c.x - a.x) > 1.5: c.vx += side * 3; a.x -= side * 0.1
-				elif a.s < c.s: var dv: float = a.v - c.v; c.v += max(0, dv) * 0.6; a.v = max(8.0, a.v - max(0, dv) * 0.55 - 1); a.s = c.s - c.half - a.half - 0.05; c.vx += side * 3.5; c.wobble = side * clampf(dv * 0.018, 0, 0.4)
-				if a == me and hit_cd <= 0: hit_cd = 0.4; _bang(0.8, 1); gfx.crash(me, c, 0.5); _pop_cap(c, rng.randi_range(0, 3))
+			var hard := _meet(a, c)
+			if a == me and hard > 0.6 and hit_cd <= 0: hit_cd = 0.4; _bang(clampf(0.25 + hard * 0.05, 0, 0.9), 1); gfx.crash(me, c, clampf(hard * 0.06, 0.1, 0.7)); _pop_cap(c, rng.randi_range(0, 3))
+		for q in range(k + 1, traffic.size()): if traffic[q].dir > 0: _meet(c, traffic[q])
+	# parting two cars may have pushed one into a third, or into a barrier: settle the whole group
+	var all: Array = [me, sus] + traffic.filter(func(c): return c.dir > 0)
+	for pass_ in 6:
+		var clear := true
+		for i in all.size():
+			for j in range(i + 1, all.size()):
+				var hit := Contact.touch(all[i], all[j])
+				if not hit.is_empty(): Contact.part(all[i], all[j], hit); clear = false
+		if clear: break
+	for c in all: c.x -= Contact.wall(c)
+func _hurt(d: float, f: float, cap := true):  # damages the suspect's car by d (1 = wrecked) with a hit of force f
+	damage += d; _bang(f, 2); sus.mat.set_shader_parameter("hurt", clampf(damage, 0, 1))
+	if cap: _pop_cap(sus, rng.randi_range(0, 3))
+	if damage >= 1.0 and not busted: busted = true; bust_t = 0; _say("SUSPECT STOPPED", 4.0)
 
 func _bang(f: float, n: int):
 	if demo: print("t=%.1f hit damage=%.2f" % [time, damage])

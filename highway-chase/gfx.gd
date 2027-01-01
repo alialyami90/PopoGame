@@ -43,9 +43,11 @@ func _world():
 	env.glow_enabled = true; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN; env.glow_hdr_threshold = 1.0; env.glow_hdr_scale = 1.6; env.glow_hdr_luminance_cap = 6.0
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_sky_affect = 0.0; env.fog_depth_curve = 0.9; env.fog_density = 1.0
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
-	sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_max_distance = 72; sun.directional_shadow_split_1 = 0.22; sun.directional_shadow_blend_splits = false; sun.directional_shadow_fade_start = 0.8; sun.shadow_bias = 0.05; sun.shadow_blur = 1.3; sun.shadow_normal_bias = 2.2; add_child(sun)
+	# pancake_size is how far towards the sun things can stand and still cast: too short, and building shadows stop dead a few metres ahead of the car
+	sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_max_distance = 72; sun.directional_shadow_split_1 = 0.22; sun.directional_shadow_pancake_size = 260.0; sun.directional_shadow_blend_splits = false; sun.directional_shadow_fade_start = 0.8; sun.shadow_bias = 0.02; sun.shadow_blur = 1.3; sun.shadow_normal_bias = 2.2; add_child(sun)
 	grade.shader = load("res://shaders/grade.gdshader")
 	if OS.has_feature("mobile"): get_viewport().scaling_3d_scale = 0.85
+	else: sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; sun.directional_shadow_split_1 = 0.17; sun.directional_shadow_split_2 = 0.32; sun.directional_shadow_split_3 = 0.58
 
 func _lights():
 	var me: Car = g.me

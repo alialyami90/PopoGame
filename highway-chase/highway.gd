@@ -8,6 +8,8 @@ const AHEAD := 11
 const LANES := [-3.7, 0.0, 3.7]
 const MEDIAN := -7.3          # barrier centre; the far carriageway mirrors ours around it
 const EDGE := 8.6             # outer edge of our tarmac
+const WALL_L := -6.85         # faces of the barriers that cars run into
+const WALL_R := 8.62
 const BAY := 3.6
 const FLOOR := 3.4
 
