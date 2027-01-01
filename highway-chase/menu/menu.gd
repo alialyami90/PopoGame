@@ -71,7 +71,7 @@ func start_chase():
 	for c in traffic: if c.dir > 0 and c.s < me.s + 150: _respawn(c, me.s + 170 + n * 46); n += 1
 	sus.visible = true; sus.s = me.s - 58; sus.x = Highway.LANES[0]; sus.lane = 0; sus.v = 52; sus.vx = 0; sus.yaw = 0; damage = 0; busted = false; report.open()
 
-func _whom() -> Dictionary: var w := Suspects.asked(); return w if not w.is_empty() else super() if direct else Suspects.pick(Profile.arrests, "everything" in OS.get_cmdline_user_args())
+func _whom() -> Dictionary: var w := Suspects.asked(); return w if not w.is_empty() else super() if direct else Suspects.pick(Profile.arrests, "everything" in OS.get_cmdline_user_args() or OS.has_feature("everything"))
 func _begin_count(): chase_t = 0.0; start_s = me.s; if not direct: rules.start()
 func finish(caught: bool):
 	if ended: return
