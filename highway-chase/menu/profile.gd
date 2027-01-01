@@ -70,7 +70,7 @@ static func finish_chase(caught: bool, seconds: float, metres: float, more := {}
 static func open():
 	if loaded: return
 	loaded = true; var f := ConfigFile.new()
-	if "everything" in OS.get_cmdline_user_args():   # for trying things out: all unlocked, and the real save is left alone
+	if "everything" in OS.get_cmdline_user_args() or OS.has_feature("everything"):   # for trying things out: all unlocked, and the real save is left alone
 		path = "user://everything.cfg"; coins = 9999
 		for e in CARS + POWERUPS: if not e.has("soon"): owned[e.id] = true
 		return

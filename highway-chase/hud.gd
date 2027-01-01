@@ -41,6 +41,7 @@ func _draw():
 	label(Vector2(W - 380, y + 70), "%d" % int(g.me.v * 2.237), 88, CREAM, big, right, 205); label(Vector2(W - 168, y + 69), "MPH", 27)
 	if not read: label(look_box().position + Vector2(0, 33), "LOOK: " + g.LOOKS[g.look].name, 23, Color(CREAM, 0.8), bold, right, 276 - m)
 	if not read: label(filter_box().position + Vector2(0, 31), "PS1 FILTER: " + ("ON" if g.retro else "OFF"), 23, Color(CREAM, 0.8), bold, right, 276 - m)
+	if OS.has_feature("testbuild"): label(filter_box().position + Vector2(0, 79), "%d FPS, QUALITY %d OF 5" % [Engine.get_frames_per_second(), 5 - g.gfx.level], 23, Color(CREAM, 0.8), bold, right, 276 - m)   # only in the phone test app
 	if r.on and r.losing() > 0.0 and not g.busted:   # the one warning that needs the middle of the screen
 		label(Vector2(0, H * 0.27), "LOSING THEM", 66, CREAM, big, HORIZONTAL_ALIGNMENT_CENTER, W); var bw := 300.0; draw_rect(Rect2((W - bw) / 2, H * 0.27 + 22, bw, 12), INK); draw_rect(Rect2((W - bw) / 2 + 2, H * 0.27 + 24, (bw - 4) * (1.0 - r.losing()), 8), Color("ff6a3c"))
 	elif g.msg_t > 0 and not read: label(Vector2(0, H * 0.27), g.msg, 66, Color(CREAM, min(1, g.msg_t)), big, HORIZONTAL_ALIGNMENT_CENTER, W)
