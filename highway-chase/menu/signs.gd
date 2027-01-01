@@ -38,6 +38,9 @@ static func coin(ci: CanvasItem, p: Vector2, r: float, ink := INK):
 	ci.draw_circle(p, r, YELLOW, true, -1, true); ci.draw_arc(p, r * 0.80, 0, TAU, 32, ink, r * 0.10, true); var s := PackedVector2Array()
 	for k in 10: s.append(p + Vector2.UP.rotated(k * PI / 5) * r * (0.56 if k % 2 == 0 else 0.25))
 	ci.draw_colored_polygon(s, ink)
+static func gear(ci: CanvasItem, p: Vector2, r: float, c: Color):
+	for k in 8: var d := Vector2.UP.rotated(k * PI / 4); ci.draw_line(p + d * r * 0.55, p + d * r, c, r * 0.34, true)
+	ci.draw_arc(p, r * 0.55, 0, TAU, 32, c, r * 0.36, true)
 static func tick(ci: CanvasItem, p: Vector2, r: float, c: Color): ci.draw_polyline(PackedVector2Array([p + Vector2(-r * 0.8, 0), p + Vector2(-r * 0.2, r * 0.6), p + Vector2(r * 0.85, -r * 0.65)]), c, r * 0.36, true)
 
 # ---------------------------------------------------------------- power-up diamonds

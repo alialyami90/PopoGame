@@ -10,6 +10,8 @@ It should read in one glance and work with one thumb.
 - **Dark board with a faint line:** a button that can't be used now. It still says why: a price, "In use" or "Coming later".
 - Everything to press sits in the lower half and is at least 48 points high (89 units on a screen 720 wide).
 - Text over the scene has the dark fade behind it. Keep the middle of the screen clear for the car.
+- A square green sign with a picture sits left of the yellow board: an arrow for Back, a gear for Settings. Settings opens from the home and pause screens.
+- A choice between two things is a pair of plates, cream for the one in use. An amount is five bars between a minus and a plus.
 - Write plainly: "Unlock for 500", "Give up", "2,000 coins to go".
 
 ## In a chase

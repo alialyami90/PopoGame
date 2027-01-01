@@ -11,7 +11,8 @@ const LINGER := 2.6          # seconds to see what happened before a lost chase 
 const VIEWS := {
 	home = [Vector3(0.0, 0.80, 0.45), 30.0, 7.0, 10.0, 31.0, 270.0],
 	car = [Vector3(0.0, 0.75, 0.0), 38.0, 11.0, 10.4, 34.0, 230.0],
-	powerups = [Vector3(0.0, 0.9, 0.4), 158.0, 14.0, 9.2, 36.0, 260.0]}
+	powerups = [Vector3(0.0, 0.9, 0.4), 158.0, 14.0, 9.2, 36.0, 260.0],
+	settings = [Vector3(0.0, 0.80, 0.3), 16.0, 8.0, 10.0, 33.0, 250.0]}
 
 class LongRoad extends Highway:  # keeps road behind the car while the menu camera looks back at it
 	var back := 6
@@ -103,7 +104,7 @@ func _drive(dt: float):
 		var go := clampf((launch_t - 0.75) / (LAUNCH_TIME - 0.75), 0, 1); var old := me.x
 		if go > 0: me.v = minf(me.v + 24 * dt, 32)
 		me.x = lerpf(PARK_X, Highway.LANES[2], smoothstep(0, 1, go)); me.s += me.v * dt
-		me.yaw = lerpf(me.yaw, clampf((me.x - old) / maxf(dt, 0.001) / maxf(me.v, 9), -0.25, 0.25), 1 - exp(-8 * dt)); phi = me.yaw; me.steer = me.yaw; input_steer = 0; sliding = go > 0 and me.v < 17; braking = false; return
+		me.yaw = lerpf(me.yaw, clampf((me.x - old) / maxf(dt, 0.001) / maxf(me.v, 9), -0.25, 0.25), 1 - exp(-8 * dt)); phi = me.yaw; wheel.turn = 0.0; me.steer = me.yaw; input_steer = 0; sliding = go > 0 and me.v < 17; braking = false; return
 	super(dt)
 func _suspect(dt: float):
 	if mode == PARKED: return
