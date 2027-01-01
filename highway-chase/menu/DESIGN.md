@@ -12,6 +12,12 @@ It should read in one glance and work with one thumb.
 - Text over the scene has the dark fade behind it. Keep the middle of the screen clear for the car.
 - Write plainly: "Unlock for 500", "Give up", "2,000 coins to go".
 
+## In a chase
+
+- The police report is a green board that drops in from the top while the car pulls out. Stars land one by one, and the meters wait until it lifts.
+- Stars are action yellow when lit and a faint outline when not, everywhere.
+- Meters turn orange (`ff6a3c`) only when something is about to be lost. "Losing them" is the one warning with a bar in the middle of the screen.
+
 ## Colours and type (`signs.gd`)
 
 | Use | Value |

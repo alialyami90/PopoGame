@@ -14,9 +14,9 @@ const LEVELS := [   # 1 star first
 	# sight            metres ahead at which you start to lose it
 	# budget           dollars of public damage before dispatch calls it off: the worse the suspect, the more they put up with
 	# pay              coins for the arrest
-	{car = "hatch", name = "Rusty hatchback", pace = 36.0, swing = 6.0, ease = 9.0, flee = 2.0, harm = 0.65, mass = 0.85, every = 4.0, dodge = 0.0, nervous = true, ram = false, border = 4828.0, sight = 260.0, budget = 5000, pay = 200},
-	{car = "family", name = "Two-tone sedan", pace = 38.5, swing = 6.5, ease = 9.0, flee = 4.0, harm = 0.65, mass = 1.0, every = 3.4, dodge = 2.6, nervous = false, ram = false, border = 4828.0, sight = 250.0, budget = 5500, pay = 250},
-	{car = "outlaw", name = "Black pickup", pace = 40.0, swing = 7.0, ease = 8.0, flee = 4.0, harm = 0.6, mass = 1.7, every = 3.0, dodge = 2.0, nervous = false, ram = false, border = 6437.0, sight = 240.0, budget = 6500, pay = 350},
+	{car = "hatch", name = "Rusty hatchback", pace = 36.0, swing = 6.0, ease = 9.0, flee = 2.0, harm = 0.65, mass = 0.85, every = 4.0, dodge = 0.0, nervous = true, ram = false, border = 4828.0, sight = 260.0, budget = 6000, pay = 200},
+	{car = "family", name = "Two-tone sedan", pace = 38.5, swing = 6.5, ease = 9.0, flee = 4.0, harm = 0.65, mass = 1.0, every = 3.4, dodge = 2.6, nervous = false, ram = false, border = 4828.0, sight = 250.0, budget = 6500, pay = 250},
+	{car = "outlaw", name = "Black pickup", pace = 40.0, swing = 7.0, ease = 8.0, flee = 4.0, harm = 0.6, mass = 1.7, every = 3.0, dodge = 2.0, nervous = false, ram = false, border = 6437.0, sight = 240.0, budget = 7000, pay = 350},
 	{car = "suspect", name = "Orange muscle car", pace = 41.5, swing = 7.0, ease = 7.0, flee = 7.0, harm = 0.6, mass = 1.0, every = 2.2, dodge = 1.3, nervous = false, ram = false, border = 6437.0, sight = 230.0, budget = 7500, pay = 500},
 	{car = "sport", name = "Yellow sports car", pace = 43.5, swing = 6.5, ease = 5.5, flee = 9.0, harm = 0.5, mass = 0.95, every = 1.7, dodge = 0.9, nervous = false, ram = false, border = 8047.0, sight = 220.0, budget = 8500, pay = 700},
 	{car = "armored", name = "Armored supercar", pace = 44.5, swing = 6.0, ease = 5.0, flee = 8.0, harm = 0.46, mass = 2.0, every = 2.0, dodge = 1.3, nervous = false, ram = true, border = 8047.0, sight = 210.0, budget = 10000, pay = 1000}]
