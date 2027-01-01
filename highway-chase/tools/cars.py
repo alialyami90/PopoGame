@@ -1,11 +1,14 @@
 # Builds original 1970s-style cars with Blender's Python module and paints their textures.
-# usage: python cars.py <name> <outdir>
+# usage: python cars.py <name> <outdir>     hero.py holds the player's own car: python cars.py hero <outdir> [skin]
 import bpy,bmesh,math,sys,os
 import numpy as np
 from mathutils import Vector
 from PIL import Image,ImageDraw,ImageFont,ImageFilter
-NAME,OUT=sys.argv[1],sys.argv[2]
-IDS=dict(paint=0,chrome=1,black=2,glass=3,lamp=4,grille=5,white=6,plate=7,cargo=8,red=9,well=2,amber=10)
+NAME,OUT=sys.argv[1],sys.argv[2]; HERO=NAME=='hero'; HERE=os.path.dirname(os.path.abspath(__file__))
+if HERO:
+    import hero; from types import SimpleNamespace; SKIN=hero.LIVERY[sys.argv[3] if len(sys.argv)>3 else 'standard']
+    now=lambda: SimpleNamespace(**globals())
+IDS=dict(paint=0,chrome=1,black=2,glass=3,lamp=4,grille=5,white=6,plate=7,cargo=8,red=9,well=2,amber=10,tape=11)
 def interp(pts):
     xs,ys=zip(*pts); xs=np.array(xs);ys=np.array(ys)
     def f(x):  # smoothed piecewise-linear
@@ -19,6 +22,7 @@ BASE=dict(L=2.75,W=.99,fa=1.60,ra=-1.50,r=.345,sill=.25,
 def V(**k): d=dict(BASE); d.update(k); return d
 CARS=dict(
  police=V(res=2048,color=(.011,.012,.015)),
+ hero=V(res=2048,color=SKIN['body'] if HERO else None),
  sedan=V(),
  suspect=V(L=2.55,W=.985,fa=1.50,ra=-1.32,r=.36,sill=.23,kind='coupe',color=(.30,.085,.022),res=2048,
   top=[(-2.55,.90),(-2.35,.945),(-1.3,.985),(-.5,.93),(.8,.90),(2.2,.885),(2.55,.83)],
@@ -53,7 +57,7 @@ rx=[p[0] for p in C['roof']]; roof=lambda l: float(np.interp(l,rx,[p[1] for p in
 zb=C['zb']; rmax=max(p[1] for p in C['roof'])
 bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene
 mats=[]
-for i in range(11):
+for i in range(12):
     m=bpy.data.materials.new(f'id{i}'); m.use_nodes=True; mats.append(m)
 def mk(name,verts,faces,idn,bevel=0,seg=2,smooth=35):
     """verts are (along, across, up); Blender forward is +Y."""
@@ -95,8 +99,9 @@ def loft(stations,sec,idn,name):
 def sec(l):
     e=max(0,(abs(l)-(L-.10))/.10); W=wid(l)*(1-.035*e*e); t=top(l)-.035*e*e
     s=C['sill']+.10*max(0,(-l-1.9))/.8+.05*max(0,(l-2)/.7)+.05*e; H=t-s; cr=.03
-    return [(.02,s),(W*.84,s),(W*.945,s+.05),(W*.985,s+H*.30),(W,s+H*.60),(W*.985,s+H*.68),(W*.975,t-.045),(W*.95,t-.008),(W*.90,t+.006),(W*.55,t+cr*.8),(.02,t+cr)]
-st=sorted(set([-L,-L+.03,-L+.10,L-.10,L-.03,L]+list(np.linspace(-L+.2,L-.2,38).round(3))))
+    pts=[(.02,s),(W*.84,s),(W*.945,s+.05),(W*.985,s+H*.30),(W,s+H*.60),(W*.985,s+H*.68),(W*.975,t-.045),(W*.95,t-.008),(W*.90,t+.006),(W*.55,t+cr*.8),(.02,t+cr)]
+    return hero.finer(pts) if HERO else pts
+st=sorted(set([-L,-L+.03,-L+.10,L-.10,L-.03,L]+list(np.linspace(-L+.2,L-.2,62 if HERO else 38).round(3))))
 body=loft(st,sec,'paint','body')
 def cut(o,c):
     m=o.modifiers.new('x','BOOLEAN'); m.operation='DIFFERENCE'; m.object=c; m.solver='EXACT'; m.material_mode='TRANSFER'
@@ -106,6 +111,7 @@ for a in(C['fa'],C['ra']):
     for s in(-1,1):
         rr=R+.065; cut(body,lathe((a,s*.93,R+.02),[(rr,-.31),(rr,.31)],'well',seg=28))
 if C['kind']=='pickup': cut(body,box((-1.72,0,1.02),(1.70,1.62,.75),'black'))
+if HERO: hero.dent(body)
 parts=[body]
 # ---- cabin
 def rsec(l):
@@ -118,9 +124,11 @@ cab=loft(rs,rsec,'paint','cab'); parts.append(cab)
 P=parts.append; W0=C['W']
 def bumper(sg):
     z={'truck':.56,'pickup':.56 if NAME!='outlaw' else .64,'sport':.34 if sg>0 else .44,'armored':.44}.get(C['kind'],.46); l=sg*(L+.065); c='black' if C['kind'] in('sport','armored') else 'chrome'
-    P(box((l,0,z),(.11,W0*1.93,.145),c,.03))
+    P(box((l,0,z),(.11,W0*1.93,.145),c,.03)); first=len(parts)-1
     for s in(-1,1): P(box((l-sg*.19,s*W0*.965,z),(.42,.05,.14),c,.018)); P(box((l+sg*.055,s*.42,z),(.05,.07,.18),'black',.012))
     P(box((l+sg*.056,0,z+.005),(.015,W0*1.5,.03),'black'))
+    if HERO:
+        for o in parts[first:]: hero.turn(o,(l,0,z),'Y',1.3 if sg>0 else -2.8)   # both bumpers hang a little
 bumper(1)
 if C['kind']!='truck': bumper(-1)
 tails=[];heads=[]; zt=top(-L); zf=top(L)
@@ -161,7 +169,7 @@ elif k=='pickup':
         P(box((-1.16,0,1.10),(.36,1.50,.34),'chrome',.02))
     for s in(-1,1): tails.append(box((-L-.005,s*.84,zt-.20),(.04,.13,.28),'red',.012))
 else:
-    P(box((-L-.003,0,zt-.15),(.025,.92,.15),'chrome' if NAME!='police' else 'black',.008))
+    P(box((-L-.003,0,zt-.15),(.025,.92,.15),'chrome' if NAME not in('police','hero') else 'black',.008))
     for s in(-1,1): tails.append(box((-L-.012,s*.68,zt-.15),(.04,.40,.135),'red',.012)); P(box((-L-.008,s*.68,zt-.15),(.03,.44,.17),'chrome',.01)); P(box((-L-.034,s*.55,zt-.15),(.012,.09,.085),'white',.004))
 P(box((-L-.02,0,(zt-.15) if k!='truck' else .6),(.02,.31,.155),'plate') if k in('sedan','wagon') else box((-L-.02 if k!='coupe' else -L-.012,0,zt-.32),(.02,.31,.155),'plate'))
 # front
@@ -173,7 +181,9 @@ else: P(box((L-.0,0,zf-.20),(.035,W0*1.74,.21),'chrome' if NAME!='outlaw' else '
 for s in(-1,1):
     for q in () if k in('sport','armored') else ((.62,.77) if k!='pickup' else (.68,)):
         rr=.068 if k!='pickup' else .09
-        heads.append(lathe((L+.02,s*q,zf-.20),[(rr,-.02),(rr,.008),(rr*.6,.02)],'lamp','l',14)); P(lathe((L+.005,s*q,zf-.20),[(rr+.014,-.02),(rr+.014,.018),(rr,.02)],'chrome','l',14))
+        if HERO and s>0 and q>.7: P(lathe((L-.005,s*q,zf-.20),[(rr,-.02),(rr,.008),(rr*.6,.01)],'black','l',14))   # the dead one
+        else: heads.append(lathe((L+.02,s*q,zf-.20),[(rr,-.02),(rr,.008),(rr*.6,.02)],'lamp','l',14))
+        P(lathe((L+.005,s*q,zf-.20),[(rr+.014,-.02),(rr+.014,.018),(rr,.02)],'chrome','l',14))
     P(box((L-.25,s*(wid(L-.25)+.0),.62 if k!='sport' else .42),(.16,.012,.05),'amber'))
     if k!='truck': P(box((.55,s*(W0+.045),zb+.05),(.07,.15,.10),'chrome' if k not in('sport','armored') else 'paint',.02)); P(box((-.32,s*(wid(-.3)+.006),zb-.14),(.17,.025,.025),'chrome',.006))
     else: P(box((2.1,s*1.16,1.75),(.05,.14,.34),'chrome',.02)); P(box((2.1,s*1.08,1.6),(.03,.16,.02),'black'))
@@ -189,6 +199,7 @@ if NAME=='police':
     for s in(-1,1): P(box((L+.16,s*.33,.60),(.06,.05,.46),'black',.01))
     for q in(.47,.73): P(box((L+.17,0,q),(.05,.92,.05),'black',.01))
     P(lathe((-1.9,-.55,.95),[(.006,0),(.004,.95)],'black','z',5))
+if HERO: bars=hero.parts(now())
 # ---- join & unwrap
 def sel(objs):
     bpy.ops.object.select_all(action='DESELECT')
@@ -203,12 +214,13 @@ def wheel():
     w=.105; 
     t=lathe((0,0,0),[(R*.60,-w),(R*.90,-w*1.02),(R,-w*.75),(R,w*.75),(R*.90,w*1.02),(R*.62,w),(R*.60,w*.72)],'black',seg=22,name='tyre')
     h=lathe((0,0,0),[(R*.61,w*.55),(R*.62,w*.98),(R*.54,w*.80),(R*.40,w*.95),(R*.20,w*1.16),(R*.10,w*1.2)],'chrome',seg=22,name='hub'); return t,h
-tyre,hub=wheel(); ghosts=[]
+tyre,hub=hero.wheel(now()) if HERO else wheel(); ghosts=[]
+if HERO: rim=tyre; tyre=rim[0]
 for a in(C['fa'],C['ra']):
     for s in(-1,1):
         g=tyre.copy(); S.collection.objects.link(g); g.location=(-s*.86,a,R); ghosts.append(g)
 gr=mk('ground',[(-9,-9,0),(9,-9,0),(9,9,0),(-9,9,0)],[(0,1,2,3)],'black'); ghosts.append(gr)
-for o in(tyre,hub): o.hide_render=True
+for o in(rim if HERO else [tyre])+[hub]: o.hide_render=True
 for o in tails+heads+bars: o.hide_render=False
 # ---- bake geometry passes
 RES=C['res']; S.render.engine='CYCLES'; S.cycles.use_denoising=False; S.render.bake.margin=0
@@ -217,7 +229,7 @@ def bake(kind,samples):
     for i,m in enumerate(mats):
         nt=m.node_tree; nt.nodes.clear(); o=nt.nodes.new('ShaderNodeOutputMaterial'); e=nt.nodes.new('ShaderNodeEmission'); nt.links.new(e.outputs[0],o.inputs[0])
         if kind=='ao': n=nt.nodes.new('ShaderNodeAmbientOcclusion'); n.inputs['Distance'].default_value=.9; n.samples=8; nt.links.new(n.outputs['AO'],e.inputs[0])
-        elif kind=='id': e.inputs[0].default_value=(i/10,0,0,1)
+        elif kind=='id': e.inputs[0].default_value=(i/11,0,0,1)
         else: g=nt.nodes.new('ShaderNodeNewGeometry'); nt.links.new(g.outputs['Position' if kind=='pos' else 'Normal'],e.inputs[0])
         t=nt.nodes.new('ShaderNodeTexImage'); t.image=im; nt.nodes.active=t
     S.cycles.samples=samples; sel([body]); bpy.ops.object.bake(type='EMIT')
@@ -225,7 +237,7 @@ def bake(kind,samples):
 pos=bake('pos',1); nor=bake('nor',1); ids=bake('id',1); ao=bake('ao',6 if RES>1024 else 10)[...,0]
 cover=pos[...,3]>.5
 aoi=Image.fromarray((ao.clip(0,1)*255).astype('uint8')).filter(ImageFilter.MedianFilter(3)); ao=np.asarray(aoi.filter(ImageFilter.GaussianBlur(1)),np.float32)/255
-l,w,z=pos[...,1],-pos[...,0],pos[...,2]; nl,nw,nz=nor[...,1],-nor[...,0],nor[...,2]; I=np.rint(ids[...,0]*10).astype(int)
+l,w,z=pos[...,1],-pos[...,0],pos[...,2]; nl,nw,nz=nor[...,1],-nor[...,0],nor[...,2]; I=np.rint(ids[...,0]*11).astype(int)
 # ---- paint
 rng=np.random.default_rng(5)
 def noise(scale,seed=0):  # smooth 3D value noise at surface positions
@@ -239,13 +251,14 @@ def ss(a,b,x): t=((x-a)/(b-a)).clip(0,1); return t*t*(3-2*t)
 n1,n2=noise(2.2,1),noise(14,2); alb=np.zeros((RES,RES,3),np.float32); rough=np.full((RES,RES),.34,np.float32); metal=np.zeros((RES,RES),np.float32); mask=np.zeros((RES,RES),np.float32)
 def put(m,c,r,me=0):
     alb[m]=c; rough[m]=r; metal[m]=me
-pm=I==0; tintable=NAME!='police' and NAME not in SUSPECTS
+pm=I==0; tintable=NAME not in('police','hero') and NAME not in SUSPECTS
 base=np.array((.80,.80,.80) if tintable else C['color'],np.float32)
 alb[:]=base; mask[pm]=1
 side=(abs(nw)>.62)
 white=(.74,.73,.69)
 if NAME=='police':  # classic two-tone: white doors and roof
     m=pm&side&(l>-1.42)&(l<.86)&(z<zb+.005); put(m,white,.34); m=pm&(z>zb+.055); put(m,white,.34)
+if HERO: hero.livery(now(),SKIN)
 if NAME=='suspect':
     m=pm&(abs(w)>.20)&(abs(w)<.42)&(nz>.55)&~((z>zb+.03)&(l>.05)); put(m,(.045,.04,.035),.4)
     m=pm&side&(abs(z-(.60+.03*(l<-.5)))<.028)&(abs(l)<2.35); put(m,(.045,.04,.035),.4)
@@ -308,12 +321,14 @@ def decal(txt,cond,u,v,cu,cv,wd,col,font=F,stretch=1):
 if NAME=='police':
     for s in(-1,1): decal('POLICE',pm&(nw*s>.6),-l*s,z,.28*s+ (0),.62,1.25,(.03,.035,.06),stretch=1.15)
     decal('POLICE',pm&(nz>.6)&(l<rx[0]),w*-1,l,0,-2.38,.78,white); decal('27',pm&(nz>.8)&(z>1.3),-w,l,0,-1.02,.42,(.03,.03,.04))
+if HERO: hero.lettering(now(),SKIN); hero.history(now(),SKIN)
 if k=='truck':
     for s in(-1,1): decal('PALMETTO',(I==8)&(nw*s>.6),-l*s,z,1.3*s,2.25,2.9,(.50,.13,.05),stretch=1.25); decal('COLD STORAGE',(I==8)&(nw*s>.6),-l*s,z,1.3*s,1.72,2.5,(.10,.22,.24))
     decal('PALMETTO',(I==8)&(nl<-.6),-w,z,0,2.3,1.7,(.50,.13,.05),stretch=1.3); m=(I==8)&(nl<-.6); alb[m]*=line(w,.012)[m][:,None]
-m=I==7; alb[m]=(.62,.60,.50); decal({'police':'PD 1027','suspect':'RUN 074','hatch':'OLD 1DR','family':'MOM 068','outlaw':'BAD 4X4','sport':'2 FAST','armored':'NO 1'}.get(NAME,'417 KDR'),m,-w,z,0,pos[...,2][m].mean() if m.any() else 0,.27,(.06,.10,.22))
+m=I==7; alb[m]=(.62,.60,.50); decal({'police':'PD 1027','hero':'PD 0027','suspect':'RUN 074','hatch':'OLD 1DR','family':'MOM 068','outlaw':'BAD 4X4','sport':'2 FAST','armored':'NO 1'}.get(NAME,'417 KDR'),m,-w,z,0,pos[...,2][m].mean() if m.any() else 0,.27,(.06,.10,.22))
 # wear: road dirt low down, sun-fade, occlusion
 dirt=ss(.75,.18,z)*(.35+.9*n1)*.62; dirt=np.where(g,dirt*.3,dirt).clip(0,.72)*(.6 if NAME in('police','sport') else 1)
+if HERO: dirt=hero.dirt(now())
 alb=alb*(1-dirt[...,None])+np.array((.20,.165,.12))*dirt[...,None]; rough=(rough+dirt*.5+(n2-.5)*.05*pm).clip(.04,1)
 alb*=(1+.10*(n1-.5))[...,None]; occ=(.22+.78*ao**.85); occ=np.where(g,.6+.4*occ,occ); alb*=occ[...,None]; metal*=(1-dirt)
 def dil(a):  # bleed colours past island edges
@@ -333,10 +348,13 @@ def join(objs,n):
     sel(objs)
     if len(objs)>1: bpy.ops.object.join()
     objs[0].name=n; sharp(objs[0]); return [objs[0]]
-out=[body]+join(tails,'tail')+join(heads,'head')+bars
+skin=[hero.tally(now(),body,'tally_door',hero.TALLY[:2]),hero.tally(now(),body,'tally_boot',hero.TALLY[2:])] if HERO else []
+if HERO: tyre=join(rim,'tyre')[0]; hero.colour_wheel(tyre)
+out=[body]+join(tails,'tail')+join(heads,'head')+bars+skin
+if HERO: hero.rake(out)
 tyre.name='tyre'; hub.name='hub'
 for o in(tyre,hub): o.hide_render=False; sharp(o); out.append(o)
 pl=bpy.data.materials.new(NAME)
 for o in out: o.data.name=o.name; o.data.materials.clear(); o.data.materials.append(pl)
-sel(out); bpy.ops.export_scene.gltf(filepath=f'{OUT}/{NAME}.glb',export_format='GLB',use_selection=True,export_materials='PLACEHOLDER',export_yup=True)
+sel(out); bpy.ops.export_scene.gltf(filepath=f'{OUT}/{NAME}.glb',export_format='GLB',use_selection=True,export_materials='PLACEHOLDER',export_yup=True,**(dict(export_vertex_color='ACTIVE') if HERO else {}))
 print(NAME,'tris',sum(len(o.data.loop_triangles) or sum(len(p.vertices)-2 for p in o.data.polygons) for o in out))

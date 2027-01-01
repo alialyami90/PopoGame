@@ -22,7 +22,7 @@ func _ready():
 		elif a.begins_with("look="): look = int(a.trim_prefix("look="))
 		elif a.begins_with("shots="): for q in a.trim_prefix("shots=").split(","): shots.append(float(q))
 	_fit_window(); add_child(road); road.setup(); cam.far = 900; cam.near = 0.2; add_child(cam); cam.make_current()
-	me = Car.make("police"); me.s = 110; me.x = 0; me.v = 34; add_child(me)
+	me = Car.make("hero"); me.s = 110; me.x = 0; me.v = 34; add_child(me)
 	if wanted.is_empty(): wanted = _whom()
 	sus = Car.make(wanted.car); sus.mass = wanted.mass; sus.s = 165; sus.x = 3.7; sus.v = 40; sus.lane = 2; add_child(sus)
 	var kinds := ["sedan", "wagon", "pickup", "sedan", "truck", "wagon", "sedan", "pickup", "sedan", "truck", "wagon", "sedan", "sedan", "pickup"]

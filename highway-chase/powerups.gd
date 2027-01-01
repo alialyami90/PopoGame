@@ -25,11 +25,13 @@ var loop: AudioStreamPlayer; var shots := {}
 
 static func unlocked(id: String) -> bool: return Profile.has(id)   # bought in the menu
 
+var kept := []
 func setup(game):
 	g = game
 	for id in KIT: cool[id] = 0.0
 	buttons = Buttons.new(); buttons.p = self; buttons.set_anchors_preset(Control.PRESET_FULL_RECT); buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE; g.hud.add_child(buttons)
 	_make_marks(); _make_strip()
+	if Profile.has("backup") or Profile.has("spikes"): for f in ["police.glb", "police_albedo.png", "police_mrm.png"]: kept.append(load("res://models/" + f))   # their clean patrol car is not the player's model, so have it ready before it is called
 	for n in ["helicopter", "tyre_burst", "radio", "rifle"]:  # a missing recording is simply silent
 		for ext in ["ogg", "wav"]:
 			var path := "res://sounds/%s.%s" % [n, ext]

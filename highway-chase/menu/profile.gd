@@ -4,11 +4,11 @@ class_name Profile
 ## Prices and payouts are first guesses. Change them here; nothing else depends on the numbers.
 
 const CARS := [
-	{id = "standard", name = "Black and white", price = 0, about = "The classic two-tone every driver looks for in the mirror."},
-	{id = "sheriff", name = "Sheriff", price = 500, about = "County green with cream doors and a gold line."},
-	{id = "trooper", name = "State trooper", price = 1200, about = "Highway blue with a wide yellow band."},
-	{id = "unmarked", name = "Unmarked", price = 2000, about = "Plain bronze and a black roof. They won't see it coming."},
-	{id = "bicentennial", name = "Bicentennial", price = 4000, about = "Painted red, white and blue for the 1976 parade."}]
+	{id = "standard", name = "Black and white", price = 0, about = "Twenty years on the road. Each mark on its door is one of your arrests."},
+	{id = "sheriff", name = "Sheriff", price = 500, about = "County green, long faded. One door never got its second coat."},
+	{id = "trooper", name = "State trooper", price = 1200, about = "Highway blue with a yellow band, and a door off another patrol car."},
+	{id = "unmarked", name = "Unmarked", price = 2000, about = "A cheap bronze respray. The old lettering still shows through."},
+	{id = "bicentennial", name = "Bicentennial", price = 4000, about = "Painted for the 1976 parade. It has been in a few fights since."}]
 const POWERUPS := [
 	{id = "pit", name = "PIT maneuver", price = 300, about = "Nudge a rear corner and spin the suspect out."},
 	{id = "spikes", name = "Spike strip", price = 600, about = "Lay spikes across the road and burst the suspect's tyres."},
