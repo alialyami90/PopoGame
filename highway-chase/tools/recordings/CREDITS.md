@@ -24,5 +24,20 @@ Licences were checked on the source pages on 2027-01-01. `../sounds.py` turns th
 | sniper_echo | [Sniper Shot Echoey](https://freesound.org/s/815476/), from a US military video | qubodup | Helicopter sniper, echo |
 | radio_squelch | [Radio Sign Off / Squelch](https://freesound.org/s/524205/) | JovianSounds | Police radio |
 
-The files were fetched through public GitHub projects that carry them: theworker02/car-engine-sound-library,
+## The band
+
+The music and menu sounds in `../../music` are original tunes, written in `../music.py` and played on these recorded instruments. All are CC0 as well.
+The recordings are about 3 GB, so they are not in this repository. `band.py` downloads them from GitHub.
+
+| Collection | By | Used for |
+|---|---|---|
+| [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | Versilian Studios and Karoryfer Samples, played by Austin McMahon | Drums, congas, tambourine, vibraslap and other percussion |
+| [Black And Blue Basses](https://github.com/sfzinstruments/karoryfer.black-and-blue-basses) | Karoryfer Samples | Bass guitar |
+| [Black And Green Guitars](https://github.com/sfzinstruments/karoryfer.black-and-green-guitars) | Karoryfer Samples, played by Brian Wood | Electric guitar |
+| [Bear Sax](https://github.com/sfzinstruments/karoryfer.bear-sax) | Karoryfer Samples | Baritone saxophone |
+| [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | Versilian Studios | Trumpets, trombones, strings |
+
+## Where the car recordings were fetched
+
+The files in the first table were fetched through public GitHub projects that carry them: theworker02/car-engine-sound-library,
 bhittu21/switchback-racer, AmanWasti9/car-racing, paulbrie/rts, sea835/ten-tides-game and jaher/shadow-six.
