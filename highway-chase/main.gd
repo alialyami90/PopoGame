@@ -215,7 +215,7 @@ func _collide(_dt: float):
 		if f > 0.4 and not busted and hit_cd <= 0:
 			hit_cd = 0.5; gfx.crash(me, sus, clampf(f * 0.06, 0.15, 1))
 			if lunge > 0: lunge = 0.0; rules.rammed(); _bang(0.5 + f * 0.05, 2)
-			else: fright = 2.5; rules.blow(f); _hurt(0.09 + clampf(f * 0.012, 0, 0.16), 0.5 + f * 0.05, true, wanted.harm)
+			else: fright = 2.5; rules.blow(f); _hurt(0.09 + clampf(f * 0.012, 0, 0.16), 0.5 + f * 0.05)
 	for k in traffic.size():
 		var c := traffic[k]
 		if c.dir < 0: continue
@@ -236,9 +236,8 @@ func _collide(_dt: float):
 func _let_go():  # while the suspect slides after a PIT, slide.gd moves it and keeps it off the barriers; a wreck at rest cannot be pushed
 	sus.loose = power.slide != null or power.wrecked; sus.mass = 1e6 if power.wrecked and power.slide == null else wanted.mass
 
-func soft() -> float: return (1.0 + wanted.harm) / 2.0   # power-ups wear down a tough suspect better than ramming does
-func _hurt(d: float, f: float, cap := true, harm := soft()):  # damages the suspect's car by d (1 = wrecked) with a hit of force f; cap = a hubcap may fly off
-	damage += d * harm; _bang(f, 2); sus.mat.set_shader_parameter("hurt", clampf(damage, 0, 1))
+func _hurt(d: float, f: float, cap := true):  # damages the suspect's car by d (1 = wrecked) with a hit of force f; cap = a hubcap may fly off
+	damage += d * wanted.harm; _bang(f, 2); sus.mat.set_shader_parameter("hurt", clampf(damage, 0, 1))
 	if cap: _pop_cap(sus, rng.randi_range(0, 3))
 	if damage >= 1.0 and not busted: busted = true; bust_t = 0; _say("SUSPECT STOPPED", 4.0)
 func _bang(f: float, n: int):

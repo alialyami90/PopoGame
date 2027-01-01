@@ -121,7 +121,7 @@ func pit_hit() -> bool:
 	if armed <= 0 or g.me.s > g.sus.s - 1.0 or absf(off) < 0.45: return false
 	armed = 0.0; slide = Slide.new(); slide.side = signf(off); wrecked = g.damage >= 1.0 - KIT.pit.ends - 0.001; slide.beaten = wrecked; wheel = g.sus.spin
 	g.hit_cd = 0.9; g.phi += slide.side * 0.03; g.me.yaw += slide.side * 0.07; g.me.v = maxf(10.0, minf(g.me.v, g.sus.v + 1.0))
-	g._hurt(minf(KIT.pit.harm, maxf(0.0, 0.95 - g.damage) / g.soft()), 0.6); g.gfx.crash(g.me, g.sus, 0.35); g.snd.chirp2.volume_db = -2.0; g.snd.chirp2.play()
+	g._hurt(minf(KIT.pit.harm, maxf(0.0, 0.95 - g.damage) / g.wanted.harm), 0.6); g.gfx.crash(g.me, g.sus, 0.35); g.snd.chirp2.volume_db = -2.0; g.snd.chirp2.play()
 	if wrecked: g.damage = 1.0; slow_t = 0.7; g.sus.mat.set_shader_parameter("hurt", 1.0)
 	g._say("PIT!", 1.4); return true
 func _slide_look(dt: float):  # lean, wheels, smoke and tyre marks of a car that is sliding

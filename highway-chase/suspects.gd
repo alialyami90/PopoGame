@@ -7,7 +7,7 @@ const LEVELS := [   # 1 star first
 	# pace, swing      slowest speed it aims for in m/s, and how much faster it gets in its bold moments (the police car tops out at 55)
 	# ease             how much it slows down when the player drops behind: high = always gives you another chance
 	# flee             how much faster it goes for a moment after you hit it, so you can't stay on its bumper
-	# harm, mass       damage it takes when you ram it (1 = normal; power-ups lose half as much to a tough car), and how hard it is to push about
+	# harm, mass       damage it takes from every ram and power-up (1 = the full amount), and how hard it is to push about
 	# every, dodge     seconds between lane changes, and between swerves when you are on its bumper (0 = never)
 	# nervous, ram     brakes for no reason; swings into the police car when alongside
 	# border           metres to the state line (a mile is 1609)
