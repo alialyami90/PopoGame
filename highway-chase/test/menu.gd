@@ -43,5 +43,5 @@ func _ready():
 	ok("an arrest ends the chase", m.ended and Profile.arrests == 13, Profile.last); var pay: int = Profile.last.get("pay", 0); ok("the arrest pays", pay >= 200 and Profile.coins == 1200 + pay, pay)
 	# the real game reloads the scene here; the test swaps in a new one the same way
 	m.queue_free(); await wait(0.1); await open(); await pic("10_stopped"); ok("result is shown, then next chase", find("Next chase") != null)
-	m.start_chase(); await wait(2.6); m.power.wrecked = true; m.sus.s = m.me.s + 500; await wait(0.3); ok("a suspect spun out by a PIT has not got away", not m.ended); m.power.wrecked = false; await wait(0.3); ok("a lost suspect ends the chase", Profile.escapes == 4 and Profile.last.caught == false, Profile.last); m.queue_free(); await wait(0.1); await open(); await pic("11_away")
+	m.start_chase(); await wait(2.6); m.power.wrecked = true; m.sus.s = m.me.s + 500; await wait(0.3); ok("a suspect spun out by a PIT has not got away", not m.ended); m.power.wrecked = false; await wait(2.8); ok("a lost suspect ends the chase", Profile.escapes == 4 and Profile.last.caught == false, Profile.last); m.queue_free(); await wait(0.1); await open(); await pic("11_away")
 	DirAccess.remove_absolute(Profile.path); print("FAILS: %d" % fails); get_tree().quit(fails)

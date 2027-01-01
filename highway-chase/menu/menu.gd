@@ -6,7 +6,7 @@ enum {PARKED, LAUNCH, CHASE, OVER}
 const SPOT := 340.0          # where the car is parked: far enough in to have road behind it
 const PARK_X := 6.15
 const LAUNCH_TIME := 2.1
-const LOST := 300.0          # metres ahead at which the suspect has got away
+const LINGER := 2.6          # seconds to see what happened before a lost chase ends
 # camera for each screen: point on the car's frame (right, up, ahead), degrees round it, degrees up, distance, view width in degrees, tallest it stands on a screen 720 wide
 const VIEWS := {
 	home = [Vector3(0.0, 0.80, 0.45), 30.0, 7.0, 10.0, 31.0, 270.0],
@@ -69,12 +69,13 @@ func start_chase():
 	# the cut to the new camera hides this: clear the lanes, and bring the suspect up from behind
 	var n := 0
 	for c in traffic: if c.dir > 0 and c.s < me.s + 150: _respawn(c, me.s + 170 + n * 46); n += 1
-	sus.visible = true; sus.s = me.s - 58; sus.x = Highway.LANES[0]; sus.lane = 0; sus.v = 52; sus.vx = 0; sus.yaw = 0; damage = 0; busted = false
+	sus.visible = true; sus.s = me.s - 58; sus.x = Highway.LANES[0]; sus.lane = 0; sus.v = 52; sus.vx = 0; sus.yaw = 0; damage = 0; busted = false; report.open()
 
-func _begin_count(): chase_t = 0.0; start_s = me.s
+func _whom() -> Dictionary: var w := Suspects.asked(); return w if not w.is_empty() else super() if direct else Suspects.pick(Profile.arrests, "everything" in OS.get_cmdline_user_args() or OS.has_feature("everything"))
+func _begin_count(): chase_t = 0.0; start_s = me.s; if not direct: rules.start()
 func finish(caught: bool):
 	if ended: return
-	ended = true; mode = OVER; Profile.finish_chase(caught, chase_t, me.s - start_s); _leave()
+	ended = true; mode = OVER; Profile.finish_chase(caught, chase_t, me.s - start_s, {stars = wanted.stars, text = wanted.text, pay = wanted.pay, bill = rules.bill, why = rules.over}); _leave()
 func abandon():
 	if ended: return
 	ended = true; Profile.last = {}; _leave()
@@ -86,15 +87,15 @@ func _process(d: float):
 	if mode == LAUNCH:
 		launch_t += dt
 		if launch_t >= LAUNCH_TIME:
-			mode = CHASE; _in_chase(true); _begin_count(); time = maxf(time, 0.0); _say("CATCH THE SUSPECT", 2.4)
+			mode = CHASE; _in_chase(true); _begin_count(); time = maxf(time, 0.0)
 			if road is LongRoad: road.back = 1
 	super(d)
 	if direct: return
 	AudioServer.set_bus_volume_db(0, lerpf(-80.0, 0.0, clampf(launch_t * 2.5, 0, 1) ** 0.3) if mode != PARKED else -80.0)
 	if mode == CHASE:
-		if not busted and not power.wrecked: chase_t += dt   # a PIT that ends the chase takes a few seconds to come to rest
+		if not busted and not power.wrecked and rules.over == "": chase_t += dt   # a PIT that ends the chase takes a few seconds to come to rest
 		if busted and bust_t > 3.0: finish(true)
-		elif not busted and not power.wrecked and sus.s - me.s > LOST: _say("SUSPECT GOT AWAY", 3.0); finish(false)
+		elif rules.over_t > LINGER: finish(false)
 
 # ---------------------------------------------------------------- main.gd, held still while parked
 func _drive(dt: float):

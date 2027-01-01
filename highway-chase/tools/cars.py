@@ -24,6 +24,22 @@ CARS=dict(
   top=[(-2.55,.90),(-2.35,.945),(-1.3,.985),(-.5,.93),(.8,.90),(2.2,.885),(2.55,.83)],
   wid=[(-2.55,.90),(-2.2,.955),(-1.3,1.0),(-.2,.955),(1.4,.985),(2.3,.95),(2.55,.90)],
   roof=[(-2.05,.94),(-1.05,1.28),(-.80,1.325),(-.2,1.335),(.05,1.30),(.78,.91)],zb=.93,wt=.62,pillars=[]),
+ # the other suspects, one for each star level (see suspects.gd); 'suspect' above is the 4-star car
+ hatch=V(L=2.02,W=.93,fa=1.25,ra=-1.16,r=.315,sill=.24,kind='hatch',color=(.42,.25,.055),
+  top=[(-2.02,.90),(-1.8,.93),(.7,.93),(1.7,.885),(2.02,.83)],wid=[(-2.02,.87),(-1.7,.92),(1.3,.925),(2.02,.87)],
+  roof=[(-1.96,.94),(-1.45,1.33),(-1.25,1.385),(-.15,1.40),(.08,1.37),(.74,.93)],zb=.93,wt=.62,pillars=[-.62]),
+ family=V(color=(.10,.24,.27),res=2048),
+ outlaw=V(kind='pickup',color=(.016,.015,.015),res=2048,L=2.65,fa=1.62,ra=-1.45,r=.40,sill=.42,zb=1.12,wt=.70,
+  top=[(-2.65,1.10),(0,1.12),(2.3,1.08),(2.65,1.04)],wid=[(-2.65,.98),(-2.4,1.0),(2.3,.99),(2.65,.96)],
+  roof=[(-.78,1.12),(-.66,1.64),(-.5,1.70),(.1,1.705),(.3,1.67),(.85,1.12)],pillars=[]),
+ sport=V(L=2.28,W=1.0,fa=1.32,ra=-1.26,r=.335,sill=.17,kind='sport',color=(.62,.30,.012),res=2048,
+  top=[(-2.28,.84),(-2.1,.87),(-1.2,.90),(-.4,.86),(.9,.825),(1.55,.80),(1.95,.71),(2.28,.58)],
+  wid=[(-2.28,.95),(-1.9,1.0),(-1.1,1.02),(-.2,.965),(1.2,.99),(2.0,.95),(2.28,.86)],
+  roof=[(-1.75,.88),(-.75,1.08),(-.45,1.13),(-.1,1.14),(.06,1.11),(1.02,.84)],zb=.87,wt=.56,pillars=[]),
+ armored=V(L=2.42,W=1.03,fa=1.42,ra=-1.34,r=.37,sill=.22,kind='armored',color=(.050,.054,.058),res=2048,
+  top=[(-2.42,.94),(-2.2,.97),(-1.2,.99),(-.3,.94),(.9,.92),(1.75,.885),(2.15,.81),(2.42,.71)],
+  wid=[(-2.42,.97),(-2.0,1.04),(-1.1,1.05),(-.2,1.0),(1.3,1.04),(2.1,1.01),(2.42,.94)],
+  roof=[(-1.95,.97),(-.95,1.22),(-.65,1.27),(-.1,1.28),(.10,1.25),(1.05,.93)],zb=.96,wt=.60,pillars=[]),
  wagon=V(kind='wagon',roof=[(-2.66,.95),(-2.42,1.40),(-2.2,1.435),(-.1,1.445),(.18,1.41),(.92,.94)],pillars=[-.42,-1.42]),
  pickup=V(kind='pickup',L=2.65,fa=1.62,ra=-1.45,r=.37,sill=.34,zb=1.06,wt=.70,
   top=[(-2.65,1.04),(0,1.06),(2.3,1.02),(2.65,.98)],wid=[(-2.65,.96),(-2.4,.98),(2.3,.97),(2.65,.94)],
@@ -31,6 +47,7 @@ CARS=dict(
  truck=V(kind='truck',L=3.3,W=1.05,fa=2.25,ra=-1.9,r=.45,sill=.48,zb=1.32,wt=.86,
   top=[(-3.3,.80),(.55,.80),(.75,1.30),(2.9,1.28),(3.3,1.2)],wid=[(-3.3,.98),(2.9,1.03),(3.3,.98)],
   roof=[(.72,1.32),(.80,2.02),(.95,2.12),(1.7,2.13),(1.95,2.08),(2.55,1.32)],pillars=[]))
+SUSPECTS=('suspect','hatch','family','outlaw','sport','armored')
 C=CARS[NAME]; L=C['L']; top=interp(C['top']); wid=interp(C['wid'])
 rx=[p[0] for p in C['roof']]; roof=lambda l: float(np.interp(l,rx,[p[1] for p in C['roof']]))
 zb=C['zb']; rmax=max(p[1] for p in C['roof'])
@@ -100,9 +117,9 @@ cab=loft(rs,rsec,'paint','cab'); parts.append(cab)
 # ---- trim
 P=parts.append; W0=C['W']
 def bumper(sg):
-    z=.46 if C['kind'] not in('truck','pickup') else .56; l=sg*(L+.065)
-    P(box((l,0,z),(.11,W0*1.93,.145),'chrome',.03))
-    for s in(-1,1): P(box((l-sg*.19,s*W0*.965,z),(.42,.05,.14),'chrome',.018)); P(box((l+sg*.055,s*.42,z),(.05,.07,.18),'black',.012))
+    z={'truck':.56,'pickup':.56 if NAME!='outlaw' else .64,'sport':.34 if sg>0 else .44,'armored':.44}.get(C['kind'],.46); l=sg*(L+.065); c='black' if C['kind'] in('sport','armored') else 'chrome'
+    P(box((l,0,z),(.11,W0*1.93,.145),c,.03))
+    for s in(-1,1): P(box((l-sg*.19,s*W0*.965,z),(.42,.05,.14),c,.018)); P(box((l+sg*.055,s*.42,z),(.05,.07,.18),'black',.012))
     P(box((l+sg*.056,0,z+.005),(.015,W0*1.5,.03),'black'))
 bumper(1)
 if C['kind']!='truck': bumper(-1)
@@ -118,20 +135,47 @@ elif k=='coupe':
     P(box((-L+.20,0,zt+.085),(.20,1.62,.022),'paint',.008))
     for s in(-1,1): P(box((-L+.21,s*.70,zt+.05),(.12,.03,.08),'paint',.006)); P(lathe((-L-.10,s*.52,.30),[(.035,-.12),(.035,.06),(.028,.06),(.028,-.02)],'chrome','l',10))
     P(box((1.35,0,top(1.35)+.05),(.85,.5,.05),'black',.02,taper=.8))
+elif k=='sport':  # a wedge: one dark band of tail lamps, a tall wing, and slats over the engine
+    P(box((-L-.005,0,zt-.15),(.03,1.70,.19),'black',.01))
+    for s in(-1,1): tails.append(box((-L-.018,s*.58,zt-.15),(.035,.44,.085),'red',.012)); P(box((-L+.16,s*.66,zt+.11),(.16,.03,.24),'black',.008)); P(lathe((-L-.10,s*.20,.27),[(.045,-.10),(.045,.06),(.036,.06),(.036,-.02)],'chrome','l',12)); P(box((-1.30,s*(wid(-1.3)+.002),.60),(.34,.03,.20),'black',.01))
+    P(box((-L+.14,0,zt+.245),(.30,1.74,.035),'paint',.012))
+    for i in range(6): P(box((-.98-i*.13,0,roof(-.98-i*.13)+.035),(.075,.94,.022),'black',.006))
+elif k=='armored':  # bolted plates, a ram on the nose, slits for windows
+    P(box((-L-.005,0,zt-.16),(.04,1.72,.22),'black',.01))
+    for s in(-1,1):
+        tails.append(box((-L-.025,s*.62,zt-.16),(.035,.46,.06),'red',.01)); P(lathe((-L-.10,s*.34,.30),[(.055,-.10),(.055,.06),(.044,.06),(.044,-.02)],'black','l',12))
+        P(box((-.02,s*(wid(0)+.012),.56),(1.55,.05,.34),'paint',.018)); P(box((-.35,s*.80,1.055),(1.10,.06,.085),'paint',.012,taper=.97))
+        for i in range(5): P(box((-.62+i*.30,s*(wid(0)+.04),.69),(.035,.02,.035),'chrome',.006)); P(box((-.62+i*.30,s*(wid(0)+.04),.43),(.035,.02,.035),'chrome',.006))
+        P(box((L+.17,s*.45,.50),(.16,.08,.42),'black',.015)); P(box((1.45,s*.45,top(1.45)+.03),(.9,.26,.05),'paint',.015))
+    for q in(.40,.60): P(box((L+.27,0,q),(.09,1.60,.10),'black',.02))
+    for i in range(4): P(box((-1.10-i*.19,0,roof(-1.10-i*.19)+.03),(.12,1.0,.03),'paint',.008))
+    P(box((1.45,0,top(1.45)+.055),(.75,.38,.09),'black',.02,taper=.85))
+elif k=='hatch':
+    for s in(-1,1): tails.append(box((-L-.012,s*.64,zt-.17),(.04,.24,.15),'red',.012)); P(box((-L-.006,s*.64,zt-.17),(.03,.28,.19),'chrome',.01))
 elif k=='pickup':
+    if NAME=='outlaw':  # a roll bar with four lamps, a bull bar and a toolbox
+        for s in(-1,1): P(box((-.98,s*.72,1.42),(.07,.07,.66),'chrome',.02)); P(box((-1.30,s*.72,1.36),(.72,.05,.05),'chrome',.015)); P(box((L+.17,s*.36,.72),(.06,.06,.56),'black',.012)); P(box((-1.45,s*.74,.76),(1.02,.34,.34),'black',.02)); P(lathe((-L+.03,s*.66,.40),[(.045,-.14),(.045,.08),(.036,.08),(.036,-.02)],'chrome','l',12))
+        P(box((-.98,0,1.74),(.07,1.50,.07),'chrome',.02))
+        for q in(-.48,-.16,.16,.48): P(lathe((-.95,q,1.85),[(.02,-.07),(.085,-.03),(.095,.05),(.08,.065)],'chrome','l',14)); P(lathe((-.95,q,1.85),[(.08,.05),(.08,.07),(.04,.08)],'lamp','l',14))
+        for q in(.56,.78,.99): P(box((L+.19,0,q),(.055,.98 if q<.9 else .78,.055),'black',.012))
+        P(box((-1.16,0,1.10),(.36,1.50,.34),'chrome',.02))
     for s in(-1,1): tails.append(box((-L-.005,s*.84,zt-.20),(.04,.13,.28),'red',.012))
 else:
     P(box((-L-.003,0,zt-.15),(.025,.92,.15),'chrome' if NAME!='police' else 'black',.008))
     for s in(-1,1): tails.append(box((-L-.012,s*.68,zt-.15),(.04,.40,.135),'red',.012)); P(box((-L-.008,s*.68,zt-.15),(.03,.44,.17),'chrome',.01)); P(box((-L-.034,s*.55,zt-.15),(.012,.09,.085),'white',.004))
 P(box((-L-.02,0,(zt-.15) if k!='truck' else .6),(.02,.31,.155),'plate') if k in('sedan','wagon') else box((-L-.02 if k!='coupe' else -L-.012,0,zt-.32),(.02,.31,.155),'plate'))
 # front
-P(box((L-.0,0,zf-.20),(.035,1.72,.21),'chrome',.012)); P(box((L+.012,0,zf-.20),(.03,1.02,.17),'grille'))
+if k in('sport','armored'):  # narrow lamps let into the nose
+    zl=zf-(.085 if k=='sport' else .17)
+    for s in(-1,1): heads.append(box((L+.004,s*(.60 if k=='sport' else .66),zl),(.05,.40 if k=='sport' else .34,.065 if k=='sport' else .075),'lamp',.012)); P(box((L-.008,s*(.60 if k=='sport' else .66),zl),(.05,.46 if k=='sport' else .40,.11),'black',.01))
+    P(box((L+.0,0,zl-.01),(.04,.62 if k=='sport' else .84,.08 if k=='sport' else .15),'black',.01))
+else: P(box((L-.0,0,zf-.20),(.035,W0*1.74,.21),'chrome' if NAME!='outlaw' else 'black',.012)); P(box((L+.012,0,zf-.20),(.03,1.02,.17),'grille'))
 for s in(-1,1):
-    for q in((.62,.77) if k!='pickup' else (.68,)):
+    for q in () if k in('sport','armored') else ((.62,.77) if k!='pickup' else (.68,)):
         rr=.068 if k!='pickup' else .09
         heads.append(lathe((L+.02,s*q,zf-.20),[(rr,-.02),(rr,.008),(rr*.6,.02)],'lamp','l',14)); P(lathe((L+.005,s*q,zf-.20),[(rr+.014,-.02),(rr+.014,.018),(rr,.02)],'chrome','l',14))
-    P(box((L-.25,s*(wid(L-.25)+.0),.62),(.16,.012,.05),'amber'))
-    if k!='truck': P(box((.55,s*(W0+.045),zb+.05),(.07,.15,.10),'chrome',.02)); P(box((-.32,s*(wid(-.3)+.006),zb-.14),(.17,.025,.025),'chrome',.006))
+    P(box((L-.25,s*(wid(L-.25)+.0),.62 if k!='sport' else .42),(.16,.012,.05),'amber'))
+    if k!='truck': P(box((.55,s*(W0+.045),zb+.05),(.07,.15,.10),'chrome' if k not in('sport','armored') else 'paint',.02)); P(box((-.32,s*(wid(-.3)+.006),zb-.14),(.17,.025,.025),'chrome',.006))
     else: P(box((2.1,s*1.16,1.75),(.05,.14,.34),'chrome',.02)); P(box((2.1,s*1.08,1.6),(.03,.16,.02),'black'))
 if k in('sedan','wagon','pickup'): P(box((-2.45,-.48,.31),(.5,.05,.05),'black',.01))
 bars=[]
@@ -195,7 +239,7 @@ def ss(a,b,x): t=((x-a)/(b-a)).clip(0,1); return t*t*(3-2*t)
 n1,n2=noise(2.2,1),noise(14,2); alb=np.zeros((RES,RES,3),np.float32); rough=np.full((RES,RES),.34,np.float32); metal=np.zeros((RES,RES),np.float32); mask=np.zeros((RES,RES),np.float32)
 def put(m,c,r,me=0):
     alb[m]=c; rough[m]=r; metal[m]=me
-pm=I==0; tintable=NAME not in('police','suspect')
+pm=I==0; tintable=NAME!='police' and NAME not in SUSPECTS
 base=np.array((.80,.80,.80) if tintable else C['color'],np.float32)
 alb[:]=base; mask[pm]=1
 side=(abs(nw)>.62)
@@ -205,6 +249,17 @@ if NAME=='police':  # classic two-tone: white doors and roof
 if NAME=='suspect':
     m=pm&(abs(w)>.20)&(abs(w)<.42)&(nz>.55)&~((z>zb+.03)&(l>.05)); put(m,(.045,.04,.035),.4)
     m=pm&side&(abs(z-(.60+.03*(l<-.5)))<.028)&(abs(l)<2.35); put(m,(.045,.04,.035),.4)
+sd=pm&side&(z<zb+.005)
+if NAME=='hatch':  # three colours of old paint, and rust coming through along the bottom
+    m=sd&(nw>.6)&(l>-.62)&(l<.64); put(m,(.17,.16,.15),.62); m=pm&(nz>.6)&(l>.78)&(z<zb+.06); put(m,(.10,.16,.15),.45)
+    bite=noise(5.5,7)*.6+noise(17,8)*.4; r1=pm&(bite>.47+.20*ss(.30,.95,z)-.10*(abs(abs(l)-1.2)<.5)); put(r1,(.155,.052,.016),.85); alb[r1]*=(.55+.9*noise(38,9))[r1][:,None]; mask[r1]=0
+if NAME=='family': put(pm&(z>zb+.055),(.66,.60,.46),.5); put(sd&(abs(z-.50)<.055)&(abs(l)<2.6),(.66,.60,.46),.4)
+if NAME=='outlaw':
+    for a,c in((.0,(.60,.055,.012)),(.075,(.66,.20,.012)),(.15,(.70,.42,.05))): m=sd&(abs(z-(.66+a+.10*ss(-.6,-2.4,l)))<.032); put(m,c,.36)
+if NAME=='sport':
+    put(pm&(z<.34),(.016,.016,.017),.5); m=pm&(nz>.4)&(abs(w)<.34)&(abs(w)>.05)&(l>.9); put(m,(.016,.016,.017),.38)
+if NAME=='armored':
+    rough[pm]=.58; metal[pm]=.35; put(sd&(abs(z-.80)<.016)&(abs(l)<2.2),(.52,.020,.014),.4); m=pm&(nz>.5)&(abs(abs(w)-.66)<.022)&(l>1.0); put(m,(.52,.020,.014),.4)
 if k=='wagon': m=pm&side&(z>.42)&(z<.80)&(abs(l)<2.45); alb[m]=(np.array((.33,.19,.09))*(.75+.5*noise(26,4)*np.sin(z*190+n1*9)[...]**2)[...,None])[m]; mask[m]=0; rough[m]=.6
 # glass
 rl=np.interp(l,rx,[p[1] for p in C['roof']]); hh=((rl-zb)/(rmax-zb)).clip(0,1)
@@ -212,13 +267,14 @@ wl=np.interp(l,np.linspace(-L,L,60),[wid(a) for a in np.linspace(-L,L,60)])*.90
 hz=((z-zb)/(rmax-zb)).clip(0,1); wz=wl-(wl-C['wt'])*hz**.9
 cabz=pm&(z>zb-.005)&(l>rx[0]-.01)&(l<rx[-1]+.01)
 d=np.minimum(z-zb-.03,rl-.085-z); 
-fr=np.interp(z,[zb,rmax-.06],[rx[-1]-.10,rx[-2]-.10]); bk=np.interp(z,[zb,rmax-.06],[rx[0]+(.34 if k=='coupe' else .36 if k=='sedan' else .14),(rx[2]-.02 if k!='coupe' else -.62)])
+fr=np.interp(z,[zb,rmax-.06],[rx[-1]-.10,rx[-2]-.10]); bk=np.interp(z,[zb,rmax-.06],[rx[0]+{'coupe':.34,'sedan':.36,'sport':.95,'armored':.95,'hatch':.30}.get(k,.14),{'coupe':-.62,'sport':-.52,'armored':-.66}.get(k,rx[2]-.02)])
 d=np.minimum(d,np.minimum(fr-l,l-bk))
 for p in C['pillars']: d=np.minimum(d,abs(l-p)-.035)
 if k in('sedan','wagon'): d=np.minimum(d,abs(l-.55-.0*z)-.008)
 sg=cabz&(abs(nw)>.5)
-slope=cabz&(abs(nw)<.5)&(nz<.96)
+slope=cabz&(abs(nw)<.5)&(nz<(.96 if k!='sport' else .982))
 df=np.minimum(np.minimum(z-zb-.03,rmax-.055-z),wz-.075-abs(w))
+if k in('sport','armored'): df=np.where(nl<0,-1,df)  # slats instead of a rear window
 if k in('pickup','truck'): df=np.where((nl<0)&(k=='truck'),-1,df)
 dd=np.where(sg,d,np.where(slope&(abs(l-(rx[0]+rx[-1])/2)>.3),df,-1))
 g=dd>0; trim=(dd<=0)&(dd>-.02)&(sg|slope); put(trim,(.46,.46,.45),.25,.8); mask[trim]=0
@@ -228,7 +284,7 @@ alb[g]=gl[g]; rough[g]=.06; metal[g]=.0; mask[g]=0
 # panel gaps, painted
 def line(dist,t=.006): return 1-.82*(1-ss(t*.55,t*1.6,abs(dist)))
 gap=np.ones((RES,RES),np.float32); below=side&(z<zb)&(z>C['sill']+.07)
-doors={'sedan':[.86,-.30,-1.24],'wagon':[.86,-.30,-1.24],'coupe':[.72,-.62],'pickup':[.80,-.62],'truck':[2.0,.95]}[k]
+doors={'sedan':[.86,-.30,-1.24],'wagon':[.86,-.30,-1.24],'coupe':[.72,-.62],'pickup':[.80,-.62],'truck':[2.0,.95],'hatch':[.66,-.62],'sport':[.80,-.56],'armored':[.84,-.66]}[k]
 for q in doors: gap=np.where(below,gap*line(l-q),gap)
 gap=np.where(below&(l<max(doors))&(l>min(doors)),gap*line(z-C['sill']-.10),gap)
 up=(nz>.6)&(z<zb+.06)
@@ -236,7 +292,7 @@ if k!='truck': gap=np.where(up&(l>rx[-1]),gap*line(abs(w)-.72),gap); gap=np.wher
 if k in('sedan','coupe'): gap=np.where(up&(l<rx[0]),gap*line(abs(w)-.68)*line(l-rx[0]+.05),gap); gap=np.where((nl<-.6)&(abs(w)<.68),gap*line(z-zt+.27),gap)
 if k=='pickup': gap=np.where((nl<-.6)&(abs(w)<.76),gap*line(z-.60),gap); gap=np.where((nl<-.6)&(z>.6),gap*line(abs(w)-.76),gap)
 alb*=np.where(pm&~g,gap,1)[...,None]
-ch=pm&side&(abs(z-(zb-.20))<.011)&(abs(l)<L-.15)&(NAME not in('suspect','truck')); put(ch,(.6,.6,.58),.22,.85); mask[ch]=0
+ch=pm&side&(abs(z-(zb-.20))<.011)&(abs(l)<L-.15)&(NAME=='family' or NAME not in SUSPECTS+('truck',)); put(ch,(.6,.6,.58),.22,.85); mask[ch]=0
 # other materials
 put(I==1,(.40,.40,.395),.24,.92); put(I==2,(.02,.02,.021),.72); put(I==4,(.8,.78,.7),.2); put(I==6,(.75,.75,.7),.3); put(I==9,(.3,.02,.015),.25); put(I==10,(.75,.28,.04),.3)
 m=I==5; alb[m]=np.where((np.sin(z*260)>.25)[...,None],(.34,.34,.33),(.012,.012,.012))[m]; rough[m]=.35
@@ -255,9 +311,9 @@ if NAME=='police':
 if k=='truck':
     for s in(-1,1): decal('PALMETTO',(I==8)&(nw*s>.6),-l*s,z,1.3*s,2.25,2.9,(.50,.13,.05),stretch=1.25); decal('COLD STORAGE',(I==8)&(nw*s>.6),-l*s,z,1.3*s,1.72,2.5,(.10,.22,.24))
     decal('PALMETTO',(I==8)&(nl<-.6),-w,z,0,2.3,1.7,(.50,.13,.05),stretch=1.3); m=(I==8)&(nl<-.6); alb[m]*=line(w,.012)[m][:,None]
-m=I==7; alb[m]=(.62,.60,.50); decal({'police':'PD 1027','suspect':'RUN 074'}.get(NAME,'417 KDR'),m,-w,z,0,pos[...,2][m].mean() if m.any() else 0,.27,(.06,.10,.22))
+m=I==7; alb[m]=(.62,.60,.50); decal({'police':'PD 1027','suspect':'RUN 074','hatch':'OLD 1DR','family':'MOM 068','outlaw':'BAD 4X4','sport':'2 FAST','armored':'NO 1'}.get(NAME,'417 KDR'),m,-w,z,0,pos[...,2][m].mean() if m.any() else 0,.27,(.06,.10,.22))
 # wear: road dirt low down, sun-fade, occlusion
-dirt=ss(.75,.18,z)*(.35+.9*n1)*.62; dirt=np.where(g,dirt*.3,dirt).clip(0,.72)*(.6 if NAME=='police' else 1)
+dirt=ss(.75,.18,z)*(.35+.9*n1)*.62; dirt=np.where(g,dirt*.3,dirt).clip(0,.72)*(.6 if NAME in('police','sport') else 1)
 alb=alb*(1-dirt[...,None])+np.array((.20,.165,.12))*dirt[...,None]; rough=(rough+dirt*.5+(n2-.5)*.05*pm).clip(.04,1)
 alb*=(1+.10*(n1-.5))[...,None]; occ=(.22+.78*ao**.85); occ=np.where(g,.6+.4*occ,occ); alb*=occ[...,None]; metal*=(1-dirt)
 def dil(a):  # bleed colours past island edges
