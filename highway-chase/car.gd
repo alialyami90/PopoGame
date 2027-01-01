@@ -8,7 +8,7 @@ const BOX := {"police": Vector2(0.98, 2.90), "sedan": Vector2(0.98, 2.87), "wago
 const PAINTS := ["b8863a", "7c7f4a", "a88f68", "cfc3a0", "8c4630", "7f98a0", "5b3a30", "7a2f2a", "4e6257", "c8b9a0", "3f4a55", "b56a3a"]
 
 var kind := "sedan"; var s := 0.0; var x := 0.0; var v := 0.0; var vx := 0.0; var yaw := 0.0; var dir := 1.0
-var lane := 1; var cruise := 27.0; var half := 2.8; var wobble := 0.0; var twist := 0.0; var box := Vector2(0.98, 2.8); var mass := 1.0; var steer := 0.0
+var lane := 1; var cruise := 27.0; var half := 2.8; var wobble := 0.0; var twist := 0.0; var box := Vector2(0.98, 2.8); var mass := 1.0; var loose := false; var steer := 0.0
 var body := Node3D.new(); var wheels: Array[Node3D] = []; var hubs: Array[Node3D] = []; var mat: ShaderMaterial
 var tail_mat := StandardMaterial3D.new(); var head_mat := StandardMaterial3D.new(); var bar: Array[StandardMaterial3D] = []
 var glows := {}; var roll := 0.0; var pitch := 0.0; var bounce := 0.0; var bounce_v := 0.0; var spin := 0.0; var last_v := 0.0

@@ -47,5 +47,6 @@ static func _turn(c: Car, at: Vector2, push: Vector2) -> float:
 
 static func wall(c: Car) -> float:
 	## How far the car is into a barrier: negative on the left, positive on the right, 0 when clear.
+	if c.loose: return 0.0  # slide.gd keeps it inside the barriers
 	var r := reach(c, Vector2.RIGHT)
 	return minf(c.x - r - Highway.WALL_L, 0.0) + maxf(c.x + r - Highway.WALL_R, 0.0)

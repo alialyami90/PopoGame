@@ -10,7 +10,7 @@ var time := 0.0; var damage := 0.0; var busted := false; var bust_t := 0.0; var 
 var input_steer := 0.0; var phi := 0.0; var sliding := false; var braking := false
 var cam_x := 0.0; var cam_yaw := 0.0; var cam_back := 8.0; var shake := 0.0; var fov := 47.0
 var thumb := Thumb.new(); var caps := []
-var audio := CarAudio.new(); var snd := {}; var rng := RandomNumberGenerator.new(); var shots := []; var hud: Control
+var audio := CarAudio.new(); var snd := {}; var rng := RandomNumberGenerator.new(); var shots := []; var hud: Control; var power := Powerups.new()
 
 func _ready():
 	rng.seed = 7
@@ -29,6 +29,7 @@ func _ready():
 		add_child(c); traffic.append(c); _respawn(c, me.s + 40 + i * 42 if i < 8 else me.s + 60 + (i - 8) * 75)
 	add_child(gfx); gfx.setup(self, road); _sounds(); road.fill(me.s); set_look(look); _say("CATCH THE SUSPECT", 3.0)
 	var l2 := CanvasLayer.new(); l2.layer = 1; add_child(l2); hud = load("res://hud.gd").new(); hud.g = self; hud.set_anchors_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; l2.add_child(hud); l2.add_child(thumb)
+	add_child(power); power.setup(self)
 	_camera(1.0)
 
 func _fit_window():  # on a PC, a phone-shaped window as tall as the screen allows; --resolution still wins
@@ -60,6 +61,7 @@ func _input(e: InputEvent):
 		elif e.physical_keycode == KEY_P: retro = not retro; set_look(look)
 		elif e.physical_keycode == KEY_H: clean = not clean
 	elif e is InputEventScreenTouch:
+		if e.pressed and power.hit(e.position): return
 		if e.pressed and hud.tap(e.position): return
 		thumb.press(e)
 	elif e is InputEventScreenDrag: thumb.drag(e)
@@ -81,12 +83,12 @@ func _pick_lane(c: Car, want: int, ahead: float) -> int:
 # ---------------------------------------------------------------- simulation
 func _process(d: float):
 	var dt: float = min(d, 0.05); time += dt; msg_t -= dt; hit_cd -= dt
-	_drive(dt); _suspect(dt); _traffic(dt); _collide(dt)
+	_drive(dt); _suspect(dt); _traffic(dt); power.move(dt); _collide(dt)
 	if Vector2(me.position.x, me.position.z).length() > 1500:
 		var moved := road.rebase(me.s); gfx.rebase(moved)
 	road.update(me.s)
 	me.place(road, dt); sus.place(road, dt); for c in traffic: c.place(road, dt)
-	_fx(dt); _camera(dt); gfx.step(dt); audio.update(dt, me, phi, braking, sus, traffic, not (busted and bust_t > 4))
+	power.tick(dt); _fx(dt); _camera(dt); gfx.step(dt); audio.update(dt, me, phi, braking, sus, traffic, not (busted and bust_t > 4))
 	if not shots.is_empty():
 		# screenshot tests only (needs --fixed-fps): skip drawing until just before each capture
 		RenderingServer.render_loop_enabled = time > shots[0] - 0.25
@@ -112,6 +114,7 @@ func _drive(dt: float):
 	var top := 55.0; var acc: float = 9.5 * (1.0 - pow(me.v / top, 2)) if not brake else -15.0
 	if hand: acc = -5.0
 	if busted: acc = clampf((min(sus.s - 13 - me.s, 60) * 0.5 + sus.v - me.v) * 2, -12, 6)
+	acc = power.pace(acc)
 	me.v = max(0.0, me.v + acc * dt - absf(me.yaw - phi) * 9 * dt)
 	# heading swings first, the heavy car's path follows: that lag is the slide
 	var k := road.curvature(me.s); var out := -k * me.v * 0.22; var auth := clampf(me.v / 12, 0, 1) * (0.62 - 0.0055 * me.v)
@@ -131,18 +134,21 @@ func _drive(dt: float):
 	audio.scraping = scrape and me.v > 10
 
 func _suspect(dt: float):
-	var gap := sus.s - me.s; sus.settle(dt)
+	sus.settle(dt)
+	if power.suspect(dt): return
+	var gap := sus.s - me.s
 	if busted:
 		bust_t += dt; sus.v = move_toward(sus.v, 0, 9 * dt); var t := 6.9; sus.vx = (t - sus.x) * 1.1 * clampf(sus.v / 8, 0, 1); sus.x += sus.vx * dt; sus.s += sus.v * dt; sus.x -= Contact.wall(sus); sus.yaw = lerpf(sus.yaw, 0.16 if sus.v < 12 else sus.vx * 0.05, dt * 3)
-		if bust_t > 9: busted = false; damage = 0; sus.s = me.s + 190; sus.lane = _pick_lane(sus, 1, 40); sus.x = Highway.LANES[sus.lane]; sus.vx = 0; sus.wobble = 0; sus.twist = 0; sus.v = 46; sus.mat.set_shader_parameter("hurt", 0.0); _say("NEW SUSPECT SPOTTED", 2.6)
+		if bust_t > 9: busted = false; damage = 0; sus.s = me.s + 190; sus.lane = _pick_lane(sus, 1, 40); sus.x = Highway.LANES[sus.lane]; sus.vx = 0; sus.yaw = 0; sus.wobble = 0; sus.twist = 0; sus.v = 46; sus.mat.set_shader_parameter("hurt", 0.0); _say("NEW SUSPECT SPOTTED", 2.6)
 		return
 	var nerve := 0.5 + 0.5 * sin(time * 0.37) # bolder and sloppier in waves, so you get chances
-	var goal := 41.5 + 7.0 * nerve - damage * 4.0 + clampf((38 - gap) * 0.14, -9, 4)
+	var goal := 41.5 + 7.0 * nerve - damage * 4.0 + clampf((38 - gap) * 0.14, -9, 4) - clampf((gap - 200) * 0.06, 0, 12)  # never so far off that it leaves the built road
 	if fmod(time, 2.6) < dt: sus.lane = _pick_lane(sus, clampi(sus.lane + rng.randi_range(-1, 1), 0, 2), 60)
 	if not _free(sus, sus.lane, 42, 0): sus.lane = _pick_lane(sus, sus.lane, 60)
 	if gap < 14 and gap > 4 and fmod(time, 1.3) < dt: sus.lane = _pick_lane(sus, 0 if me.x > sus.x else 2, 40)
 	if not _free(sus, sus.lane, 15, 0): goal = 30
 	if gap < -4: goal = max(goal, me.v + 9) # never lets itself drop behind
+	goal = power.suspect_goal(goal)
 	sus.v += clampf(goal - sus.v, -13 * dt, 10 * dt); var old := sus.vx
 	var tv: float = clampf((Highway.LANES[sus.lane] - sus.x) * 1.9, -8, 8); sus.vx = lerpf(sus.vx, tv, 1 - exp(-3.2 * dt)); sus.x += sus.vx * dt; sus.s += sus.v * dt
 	sus.steer = clampf((sus.vx - old) / max(dt, 0.001) * 0.035, -1, 1); sus.yaw = lerpf(sus.yaw, sus.vx / max(sus.v, 10) * 1.9 + sus.steer * 0.05, 1 - exp(-7 * dt)); _keep_in(sus)
@@ -159,7 +165,7 @@ func _traffic(dt: float):
 			if jam and absf(c.s - me.s - 20) < 45: goal += 8.0 if absf(c.x - me.x) < 2 else -5.0
 			for o in traffic: if o != c and o.dir > 0 and absf(o.x - c.x) < 2 and o.s > c.s and o.s - c.s < 20: goal = min(goal, o.v - 2)
 			var stop := 5.0
-			for o in [me, sus]:  # brake for a slow or stopped chase car ahead
+			for o in [me, sus] + power.cars():  # brake for a slow or stopped chase car ahead
 				var room: float = o.s - c.s - o.box.y - c.box.y - 2.0
 				if o.v < c.v and absf(o.x - c.x) < 2.1 and o.s > c.s and room < pow(c.v - o.v, 2) / 14.0 + 3.0: goal = min(goal, maxf(0.0, o.v - 1.0)); stop = 10.0
 			c.v = move_toward(c.v, goal, stop * dt); var tv := clampf((Highway.LANES[c.lane] - c.x) * 0.9, -2.2, 2.2); c.vx = lerpf(c.vx, tv, 1 - exp(-2.2 * dt)); c.x += c.vx * dt; c.yaw = c.vx / max(c.v, 8) * 1.2; c.s += c.v * dt; _keep_in(c)
@@ -182,35 +188,42 @@ func _meet(a: Car, b: Car) -> float:  # keeps two cars apart and passes the blow
 	var hit := Contact.touch(a, b)
 	if hit.is_empty(): return -1.0
 	var r := Contact.knock(a, b, hit, _speed(a), _speed(b)); Contact.part(a, b, hit)
-	if r.closing > 0.0: _shove(a, r.va, r.ta); _shove(b, r.vb, r.tb)
+	if r.closing > 0.0:
+		if not a.loose: _shove(a, r.va, r.ta)
+		if not b.loose: _shove(b, r.vb, r.tb)
 	return r.closing
 
 func _collide(_dt: float):
-	var f := _meet(me, sus)
-	if f >= 0.0 and not busted and hit_cd <= 0 and f > 0.4:
-		hit_cd = 0.5; gfx.crash(me, sus, clampf(f * 0.06, 0.15, 1)); _hurt(0.09 + clampf(f * 0.012, 0, 0.16), 0.5 + f * 0.05)
+	var unit: Array = power.cars(); _let_go(); var hit := Contact.touch(me, sus)
+	if not hit.is_empty() and not busted and power.pit_hit(): _let_go(); Contact.part(me, sus, hit)  # a PIT: slide.gd has the suspect's car now
+	else:
+		var f := _meet(me, sus)
+		if f > 0.4 and not busted and hit_cd <= 0:
+			hit_cd = 0.5; gfx.crash(me, sus, clampf(f * 0.06, 0.15, 1)); _hurt(0.09 + clampf(f * 0.012, 0, 0.16), 0.5 + f * 0.05)
 	for k in traffic.size():
 		var c := traffic[k]
 		if c.dir < 0: continue
-		for a in [me, sus]:
+		for a in [me, sus] + unit:
 			var hard := _meet(a, c)
 			if a == me and hard > 0.6 and hit_cd <= 0: hit_cd = 0.4; _bang(clampf(0.25 + hard * 0.05, 0, 0.9), 1); gfx.crash(me, c, clampf(hard * 0.06, 0.1, 0.7)); _pop_cap(c, rng.randi_range(0, 3))
 		for q in range(k + 1, traffic.size()): if traffic[q].dir > 0: _meet(c, traffic[q])
 	# parting two cars may have pushed one into a third, or into a barrier: settle the whole group
-	var all: Array = [me, sus] + traffic.filter(func(c): return c.dir > 0)
+	var all: Array = [me, sus] + unit + traffic.filter(func(c): return c.dir > 0)
 	for pass_ in 6:
 		var clear := true
 		for i in all.size():
 			for j in range(i + 1, all.size()):
-				var hit := Contact.touch(all[i], all[j])
-				if not hit.is_empty(): Contact.part(all[i], all[j], hit); clear = false
+				var over := Contact.touch(all[i], all[j])
+				if not over.is_empty(): Contact.part(all[i], all[j], over); clear = false
 		if clear: break
 	for c in all: c.x -= Contact.wall(c)
-func _hurt(d: float, f: float, cap := true):  # damages the suspect's car by d (1 = wrecked) with a hit of force f
+func _let_go():  # while the suspect slides after a PIT, slide.gd moves it and keeps it off the barriers; a wreck at rest cannot be pushed
+	sus.loose = power.slide != null or power.wrecked; sus.mass = 1e6 if power.wrecked and power.slide == null else 1.0
+
+func _hurt(d: float, f: float, cap := true):  # damages the suspect's car by d (1 = wrecked) with a hit of force f; cap = a hubcap may fly off
 	damage += d; _bang(f, 2); sus.mat.set_shader_parameter("hurt", clampf(damage, 0, 1))
 	if cap: _pop_cap(sus, rng.randi_range(0, 3))
 	if damage >= 1.0 and not busted: busted = true; bust_t = 0; _say("SUSPECT STOPPED", 4.0)
-
 func _bang(f: float, n: int):
 	if demo: print("t=%.1f hit damage=%.2f" % [time, damage])
 	shake = min(1.2, shake + f); me.bounce_v += 0.6; audio.bang(f, n)
