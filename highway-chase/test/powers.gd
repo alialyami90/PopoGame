@@ -49,6 +49,10 @@ func _pit(P: Powerups):
 		if n == 50: await pic("pit", "spin2")
 	ok("pit: full spin", turned > 5.5, turned); ok("pit: player stays behind the suspect", close > 3.5, close); ok("pit: damage done", g.damage >= 0.3, g.damage); ok("pit: suspect drives on straight", absf(g.sus.yaw) < 0.1)
 	await wait(0.5); ok("pit: time back to normal", Engine.time_scale == 1.0); ok("pit: now recharging", not P.use("pit"), P.cool.pit)
+	# without steering, the car waits at the suspect's rear corner instead of shooting past
+	g.demo = false; fresh(20); P.armed = 7.0; var past := 99.0
+	while P.armed > 0.1: past = minf(past, g.sus.s - g.me.s); await frame()
+	ok("pit: waits beside the rear wheel", past > 1.0, past); await wait(2.5); g.demo = true
 	# a dead-centre hit must stay an ordinary ram
 	fresh(8); P.armed = 5.0; g.me.x = g.sus.x; g.me.s = g.sus.s - 5.0; ok("pit: dead-centre hit is not a PIT", not P.pit_hit()); P.armed = 0.0
 

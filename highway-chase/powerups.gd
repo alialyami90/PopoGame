@@ -34,6 +34,7 @@ func setup(game):
 			var path := "res://sounds/%s.%s" % [n, ext]
 			if shots.has(n) or not ResourceLoader.exists(path): continue
 			var a := AudioStreamPlayer.new(); a.stream = load(path); add_child(a); shots[n] = a
+			if n == "helicopter" and a.stream is AudioStreamWAV: a.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD; a.stream.loop_end = int(a.stream.get_length() * a.stream.mix_rate)
 func _exit_tree(): Engine.time_scale = 1.0
 
 # ---------------------------------------------------------------- using them
@@ -82,7 +83,8 @@ func pace(acc: float) -> float:                          # adjusts the player's 
 	var gap: float = g.sus.s - g.me.s
 	if spin_t > 0: return clampf((minf(gap - 10, 40) * 0.6 + g.sus.v - g.me.v) * 2.2, -16, 6)   # hold station while it spins
 	if flat and flat_t < 2.5 and gap > 5 and gap < 40: return minf(acc, ((gap - 9) * 0.6 + g.sus.v - g.me.v) * 2.2)  # ease off instead of shooting past
-	if armed > 0 and gap > 9 and not g.braking: return acc + 5.0                                # a little extra to close in
+	if armed > 0 and not g.braking and gap > -6:            # close in fast, then hold the nose beside the suspect's rear wheel
+		return clampf(((gap - 4.3) * 0.7 + g.sus.v - g.me.v) * 2.2, -14, acc + 5.0)
 	return acc
 func suspect_goal(goal: float) -> float:                 # adjusts the speed the suspect is aiming for
 	if g.sus.s - g.me.s < -4: return goal
@@ -94,6 +96,7 @@ func suspect(dt: float) -> bool:                         # true while the suspec
 	spin_t = maxf(0.0, spin_t - dt); var c: Car = g.sus; var f := 1.0 - spin_t / 1.7; var e := 1.0 - pow(1.0 - f, 2.2)
 	c.yaw = lerpf(spin_from, spin_dir * TAU, e); c.steer = -spin_dir * 0.8 * (1 - f); c.v = move_toward(c.v, 22.0, 15 * dt)
 	c.vx *= exp(-1.6 * dt); c.x = clampf(c.x + c.vx * dt, -5.6, 7.3); c.s += c.v * dt
+	g.me.s = minf(g.me.s, c.s - lerpf(4.3, 5.5, minf(f * 4, 1)))                                 # its tail swings through here
 	for q in [-0.84, 0.84]: if randf() < dt * 30: g._emit(c, Vector3(q, 0.1, 1.4), Color(0.88, 0.86, 0.82, 0.5), 0.9, 1.3)
 	if spin_t <= 0: c.yaw = 0.0
 	return true
@@ -106,10 +109,9 @@ func pit_hit() -> bool:
 	var side := signf(off); armed = 0.0; spin_t = 1.7; spin_from = g.sus.yaw; spin_dir = -side; slow_t = 0.55
 	g.sus.vx = side * 5.0
 	g.phi += side * 0.05; g.me.v = maxf(10.0, g.me.v - 5.0); g.me.s = minf(g.me.s, g.sus.s - 4.6); g.hit_cd = 0.9
-	g._hurt(KIT.pit.harm, 0.9); _vol_skid()
+	g._hurt(KIT.pit.harm, 0.9)
 	if not g.busted: g._say("PIT!", 1.4)
 	return true
-func _vol_skid(): if g.snd.has("skid"): g.snd.skid.volume_db = -8.0
 func _pit(dt: float):
 	marks.visible = armed > 0 and not g.busted
 	if armed <= 0: return
@@ -118,7 +120,7 @@ func _pit(dt: float):
 	elif armed <= 0: cool.pit *= 0.5                     # missed: half the wait
 	marks.scale = Vector3.ONE * (1.0 + 0.10 * sin(g.time * 11.0))
 	if gap > 0 and gap < 22 and absf(g.input_steer) < 0.35:   # a gentle pull towards the nearer rear corner
-		var to: float = g.sus.x + (1.2 if g.me.x >= g.sus.x else -1.2); g.me.x += clampf(to - g.me.x, -1, 1) * 1.7 * dt
+		var to: float = g.sus.x + (1.2 if g.me.x >= g.sus.x else -1.2); g.me.x += clampf(to - g.me.x, -1, 1) * 2.2 * dt
 func _make_marks():  # amber brackets on the road that hug the suspect's two rear corners
 	var mb := Highway.Mb.new()
 	for q in [-1.0, 1.0]:
@@ -225,6 +227,7 @@ func _heli(dt: float):
 	st.h = maxf(ROOF - 0.05, st.h + st.vh * dt); var dv := clampf(goal - st.v, -22 * dt, 22 * dt); st.v += dv; st.s += st.v * dt
 	st.vx = lerpf(st.vx, clampf((tx - st.x) * 3.4, -9, 9), 1 - exp(-5 * dt)); st.x += st.vx * dt
 	st.pitch = lerpf(st.pitch, -0.10 - clampf(dv / maxf(dt, 0.001) * 0.012, -0.22, 0.22), 1 - exp(-4 * dt)); st.roll = lerpf(st.roll, -st.vx * 0.045 + 0.025 * sin(st.all * 2.3), 1 - exp(-4 * dt))
+	if shots.has("helicopter"): shots.helicopter.volume_db = -5.0 - 0.28 * Vector2(st.s - g.me.s, st.h).length()   # fades with distance
 	heli.transform = g.road.frame(st.s, st.x, st.h + 0.05 * sin(st.all * 3.1)); heli_parts.tilt.rotation = Vector3(st.pitch * smoothstep(1.0, 4.0, st.h), 0, st.roll)
 	heli_parts.rotor.rotation.y = fmod(st.all * 31.0, TAU); heli_parts.tail.rotation.y = fmod(st.all * 53.0, TAU)
 	var dark: float = g.LOOKS[g.look].dark; var on := fmod(st.all, 0.9) < 0.12; heli_parts.beacon.emission_energy_multiplier = 4.0 if on else 0.2; heli_parts.glow.visible = on; heli_parts.lamp.emission_energy_multiplier = 0.3 + 3.5 * dark
