@@ -6,7 +6,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A police chase game for phones (iOS and Android), built in Godot 4.7.2. The player is the police, chasing a suspect who is escaping by car.
 
-**State as of 2027-01-01:** this folder holds only the engine and an editor addon. There is no game project here yet. The first build is a proof of concept. When its project lands, replace this note with the game's location, main scene, architecture and test setup.
+**State as of 2027-01-01:** the first proof of concept is in `highway-chase/`. Its graphics and look are waiting for the owner's verdict.
+
+## The game: `highway-chase/`
+
+Main scene `main.tscn`, which is only a root node; everything is built in code. Double-click `Play Highway Chase.bat` to play. Renderer: Compatibility (OpenGL), chosen for phones.
+
+- `highway.gd`: endless road. Everything uses road coordinates: `s` metres along, `x` metres right of our middle lane, `h` height. `at()` and `frame()` convert them to world space. Scenery is built in 48 m chunks. Bends come from `curvature()`. `rebase()` moves the origin back on long drives, so never store world positions without shifting them.
+- `main.gd`: driving, suspect, traffic, collisions, camera, sound, and the `LOOKS` table, which holds every colour, fog, light and grading value for the three looks.
+- `car.gd`: loads one vehicle, its wheels, lights and suspension. `hud.gd`: on-screen display.
+- `shaders/`: car paint, sky, and `grade.gdshader` (film grade and the PS1 filter).
+- `tools/*.py`: generate every model, texture and sound from scratch. Edit these and rerun them, do not paint over their output. `cars.py` needs `pip install bpy numpy pillow`, and is run as `python cars.py police ../models`.
+
+Test: `& $godot --path highway-chase --headless --fixed-fps 60 res://test/drive.tscn` presses real keys, then lets an autopilot drive for 400 s. It ends with `FAILS: 0`. User arguments after `--`: `demo` (autopilot), `look=0..2`, `retro`, `clean`, `shots=5,10` (saves screenshots to `user://`, needs `--fixed-fps`).
 
 ## Direction set by the owner
 
@@ -62,7 +74,7 @@ $godot = Join-Path $main "Godot_v4.7.2-stable_win64\Godot_v4.7.2-stable_win64_co
 
 iOS export needs macOS with Xcode, so it cannot be done from this Windows PC. Android can.
 
-No test framework or linter is set up for the game yet. The addon's `test_run` tool detects GUT or GdUnit4 if one is installed.
+The game's own test is described above. No test framework or linter is set up. The addon's `test_run` tool detects GUT or GdUnit4 if one is installed.
 
 ## Editing Godot files through Agent Tools
 
