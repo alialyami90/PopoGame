@@ -2,6 +2,7 @@ extends Node3D
 ## Highway chase proof of concept: driving, suspect, traffic, camera, light and sound.
 
 const LOOKS := Gfx.LOOKS  # colours, light and effects live in gfx.gd
+var wanted := {}; var rules := Rules.new(self); var border := Border.new(); var report := Report.new(); var lunge := 0.0; var calm := 0.0; var fright := 0.0   # the suspect's entry in suspects.gd; lunge = seconds left of a swing at the police car, calm = until the next, fright = still fleeing from a hit
 
 var road := Highway.new(); var me: Car; var sus: Car; var traffic: Array[Car] = []
 var cam := Camera3D.new(); var gfx := Gfx.new()
@@ -11,7 +12,6 @@ var input_steer := 0.0; var phi := 0.0; var sliding := false; var braking := fal
 var cam_x := 0.0; var cam_yaw := 0.0; var cam_back := 8.0; var shake := 0.0; var fov := 47.0
 var thumb := Thumb.new(); var caps := []
 var audio := CarAudio.new(); var snd := {}; var rng := RandomNumberGenerator.new(); var shots := []; var hud: Control; var power := Powerups.new()
-var wanted := {}; var rules := Rules.new(self); var border := Border.new(); var report := Report.new(); var lunge := 0.0; var calm := 0.0; var fright := 0.0   # the suspect's entry in suspects.gd; lunge = seconds left of a swing at the police car, calm = until the next, fright = still fleeing from a hit
 
 func _ready():
 	rng.seed = 7
