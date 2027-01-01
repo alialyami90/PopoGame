@@ -11,4 +11,4 @@ if not exist ".godot\imported" (
   echo Getting the game ready, please wait...
   "%GODOT%" --headless --path . --import
 )
-start "" "%GODOT%" --path .
+start "" "%GODOT%" --path . %*

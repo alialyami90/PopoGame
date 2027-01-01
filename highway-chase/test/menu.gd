@@ -32,6 +32,9 @@ func _ready():
 	Profile.loaded = false; Profile.owned = {}; Profile.coins = 0; Profile.open(); ok("progress is saved", Profile.coins == 1200 and Profile.has("pit") and Profile.car == "sheriff", Profile.owned.keys())
 	await tap("Start chase", 0.4); ok("suspect comes past", m.mode == m.LAUNCH and m.sus.visible); await wait(0.25); await pic("7_launch_a"); await wait(0.6); await pic("7_launch_b"); await wait(0.5); await pic("7_launch_c"); await wait(0.7)
 	ok("chase begins on the road", m.mode == m.CHASE and m.hud.visible and m.me.v > 20 and absf(m.me.x - 3.7) < 0.6, [m.me.v, m.me.x]); ok("suspect is ahead", m.sus.s - m.me.s > 20 and m.sus.s - m.me.s < 110, m.sus.s - m.me.s); await wait(1); await pic("8_chase")
+	var b = m.power.buttons; ok("only unlocked power-ups show in the chase", b.ids().size() == 1 and b.ids()[0] == "pit", b.ids()); ok("its button is clear of pause", b.centre(0).y - 42 > m.hud.pause_box().end.y)
+	var e := InputEventScreenTouch.new(); e.position = get_viewport().get_screen_transform() * b.centre(0); e.pressed = true; Input.parse_input_event(e); await wait(0.1); e = e.duplicate(); e.pressed = false; Input.parse_input_event(e); await wait(0.1)
+	ok("it works from the menu's chase", m.power.armed > 0, m.power.armed); await pic("8_power")
 	await tap("Pause", 0.3); var s0: float = m.me.s; await wait(0.5); ok("pause stops the chase", m.me.s == s0 and get_tree().paused); await pic("9_pause"); await tap("Keep chasing", 0.5); ok("resume carries on", m.me.s > s0 and not get_tree().paused)
 	m.demo = true; var t := 0.0
 	while not m.ended and t < 400:
@@ -40,5 +43,5 @@ func _ready():
 	ok("an arrest ends the chase", m.ended and Profile.arrests == 13, Profile.last); var pay: int = Profile.last.get("pay", 0); ok("the arrest pays", pay >= 200 and Profile.coins == 1200 + pay, pay)
 	# the real game reloads the scene here; the test swaps in a new one the same way
 	m.queue_free(); await wait(0.1); await open(); await pic("10_stopped"); ok("result is shown, then next chase", find("Next chase") != null)
-	m.start_chase(); await wait(2.6); m.sus.s = m.me.s + 500; await wait(0.3); ok("a lost suspect ends the chase", Profile.escapes == 4 and Profile.last.caught == false, Profile.last); m.queue_free(); await wait(0.1); await open(); await pic("11_away")
+	m.start_chase(); await wait(2.6); m.power.wrecked = true; m.sus.s = m.me.s + 500; await wait(0.3); ok("a suspect spun out by a PIT has not got away", not m.ended); m.power.wrecked = false; await wait(0.3); ok("a lost suspect ends the chase", Profile.escapes == 4 and Profile.last.caught == false, Profile.last); m.queue_free(); await wait(0.1); await open(); await pic("11_away")
 	DirAccess.remove_absolute(Profile.path); print("FAILS: %d" % fails); get_tree().quit(fails)

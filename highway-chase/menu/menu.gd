@@ -6,7 +6,7 @@ enum {PARKED, LAUNCH, CHASE, OVER}
 const SPOT := 340.0          # where the car is parked: far enough in to have road behind it
 const PARK_X := 6.15
 const LAUNCH_TIME := 2.1
-const LOST := 400.0          # metres ahead at which the suspect has got away
+const LOST := 300.0          # metres ahead at which the suspect has got away
 # camera for each screen: point on the car's frame (right, up, ahead), degrees round it, degrees up, distance, view width in degrees, tallest it stands on a screen 720 wide
 const VIEWS := {
 	home = [Vector3(0.0, 0.80, 0.45), 30.0, 7.0, 10.0, 31.0, 270.0],
@@ -92,9 +92,9 @@ func _process(d: float):
 	if direct: return
 	AudioServer.set_bus_volume_db(0, lerpf(-80.0, 0.0, clampf(launch_t * 2.5, 0, 1) ** 0.3) if mode != PARKED else -80.0)
 	if mode == CHASE:
-		chase_t += dt
+		if not busted and not power.wrecked: chase_t += dt   # a PIT that ends the chase takes a few seconds to come to rest
 		if busted and bust_t > 3.0: finish(true)
-		elif not busted and sus.s - me.s > LOST: _say("SUSPECT GOT AWAY", 3.0); finish(false)
+		elif not busted and not power.wrecked and sus.s - me.s > LOST: _say("SUSPECT GOT AWAY", 3.0); finish(false)
 
 # ---------------------------------------------------------------- main.gd, held still while parked
 func _drive(dt: float):

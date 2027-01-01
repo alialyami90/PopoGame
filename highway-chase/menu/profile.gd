@@ -11,9 +11,9 @@ const CARS := [
 	{id = "bicentennial", name = "Bicentennial", price = 4000, about = "Painted red, white and blue for the 1976 parade."}]
 const POWERUPS := [
 	{id = "pit", name = "PIT maneuver", price = 300, about = "Nudge a rear corner and spin the suspect out."},
-	{id = "spikes", name = "Spike strip", price = 600, about = "Lay spikes across the road and burst the suspect's tires."},
+	{id = "spikes", name = "Spike strip", price = 600, about = "Lay spikes across the road and burst the suspect's tyres."},
 	{id = "backup", name = "Backup car", price = 1200, about = "A second unit rams the suspect three times, then peels off."},
-	{id = "helicopter", name = "Helicopter", price = 2500, about = "Air support drops in and knocks the suspect about."},
+	{id = "helicopter", name = "Helicopter", price = 2500, about = "A sniper fires on the suspect's car from the air."},
 	{id = "rammer", name = "Front rammer", price = 0, soon = true, about = "A steel bumper, so you can hit hard and take no damage."},
 	{id = "roadblock", name = "Roadblock", price = 0, soon = true, about = "Units close the road ahead of the suspect."}]
 
@@ -67,6 +67,10 @@ static func finish_chase(caught: bool, seconds: float, metres: float) -> Diction
 static func open():
 	if loaded: return
 	loaded = true; var f := ConfigFile.new()
+	if "everything" in OS.get_cmdline_user_args():   # for trying things out: all unlocked, and the real save is left alone
+		path = "user://everything.cfg"; coins = 9999
+		for e in CARS + POWERUPS: if not e.has("soon"): owned[e.id] = true
+		return
 	if f.load(path) != OK: return
 	# a damaged or hand-edited save falls back to safe values instead of breaking the menu
 	coins = maxi(0, int(f.get_value("p", "coins", 0))); arrests = maxi(0, int(f.get_value("p", "arrests", 0))); escapes = maxi(0, int(f.get_value("p", "escapes", 0))); best = maxf(0, float(f.get_value("p", "best", 0.0)))
