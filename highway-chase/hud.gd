@@ -29,6 +29,7 @@ func _draw():
 	label(Vector2(W - 380, y + 70), "%d" % int(g.me.v * 2.237), 88, CREAM, big, right, 205); label(Vector2(W - 168, y + 69), "MPH", 27)
 	label(look_box().position + Vector2(0, 33), "LOOK: " + g.LOOKS[g.look].name, 23, Color(CREAM, 0.8), bold, right, 276 - m)
 	label(filter_box().position + Vector2(0, 31), "PS1 FILTER: " + ("ON" if g.retro else "OFF"), 23, Color(CREAM, 0.8), bold, right, 276 - m)
+	if OS.has_feature("testbuild"): label(filter_box().position + Vector2(0, 79), "%d FPS, QUALITY %d OF 5" % [Engine.get_frames_per_second(), 5 - g.gfx.level], 23, Color(CREAM, 0.8), bold, right, 276 - m)   # only in the phone test app
 	if g.msg_t > 0: label(Vector2(0, H * 0.27), g.msg, 66, Color(CREAM, min(1, g.msg_t)), big, HORIZONTAL_ALIGNMENT_CENTER, W)
 	if g.time < 10 and not g.demo and not g.thumb.held():
 		var c := Color(CREAM, clampf(10 - g.time, 0, 0.95)); var lines := ["Drag your thumb to steer", "Pull down to brake", "Pull down while turning to slide"]
