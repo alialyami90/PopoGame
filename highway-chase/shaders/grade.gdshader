@@ -5,7 +5,7 @@ uniform float saturation = 0.78; uniform float contrast = 1.08; uniform vec3 sha
 uniform float grain = 0.035; uniform float vignette = 0.28; uniform float retro = 0.0;
 float bayer(vec2 p) { ivec2 i = ivec2(mod(p, 4.0)); const int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5); return (float(m[i.y * 4 + i.x]) + 0.5) / 16.0 - 0.5; }
 void fragment() {
-	vec2 uv = SCREEN_UV; vec2 res = vec2(240.0 * SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x, 240.0); vec2 cell = floor(uv * res);
+	vec2 uv = SCREEN_UV; vec2 res = 240.0 * max(SCREEN_PIXEL_SIZE.x, SCREEN_PIXEL_SIZE.y) / SCREEN_PIXEL_SIZE; vec2 cell = floor(uv * res);
 	if (retro > 0.5) { uv = (cell + 0.5) / res; }
 	vec3 c = textureLod(screen, uv, 0.0).rgb;
 	float l = dot(c, vec3(0.3, 0.59, 0.11));
