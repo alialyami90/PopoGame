@@ -14,11 +14,9 @@ const VIEWS := {
 	powerups = [Vector3(0.0, 0.9, 0.4), 158.0, 14.0, 9.2, 36.0, 260.0]}
 
 class LongRoad extends Highway:  # keeps road behind the car while the menu camera looks back at it
-	var back := 6; var first := true
-	func update(s: float):
-		if back <= 1: super.update(s); return
-		for k in range(maxi(0, int(s / CHUNK) - back), int(s / CHUNK) + AHEAD): if not chunks.has(k): chunks[k] = _chunk(k)
-	func fill(s: float): update(SPOT if back > 1 else s)
+	var back := 6
+	func update(s: float): build(maxi(0, int(s / CHUNK) - back), int(s / CHUNK), int(s / CHUNK) + AHEAD)
+	func fill(_s: float): for k in range(maxi(0, int(SPOT / CHUNK) - back), int(SPOT / CHUNK) + AHEAD): _chunk(k)
 
 class QuietLights extends Gfx:  # the police lights stay off while the car is parked, apart from a short show for a new one
 	var off := true
@@ -52,6 +50,7 @@ func _ready():
 	sus.s = me.s + 900; sus.visible = false; _in_chase(false)
 	var layer := CanvasLayer.new(); layer.layer = 2; add_child(layer); ui = load("res://menu/menu_ui.gd").new(); ui.game = self; layer.add_child(ui)
 	fill.omni_range = 9; fill.light_color = Color("ffe2bd"); fill.light_specular = 0.2; add_child(fill); AudioServer.set_bus_volume_db(0, -80.0); _camera(0.0)
+	var warm := Warmup.new(); add_child(warm); warm.run(self)
 
 func _in_chase(on: bool):
 	hud.visible = on

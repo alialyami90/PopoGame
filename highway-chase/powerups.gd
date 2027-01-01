@@ -206,8 +206,9 @@ func _unit(dt: float):
 		if not touch.is_empty(): u.x -= touch.n.x * touch.depth; u.s -= touch.n.y * touch.depth
 
 # ---------------------------------------------------------------- helicopter
+func ready_helicopter(): if heli_parts.is_empty(): _make_heli(); heli_parts.node.visible = false; heli_parts.beam.visible = false   # loaded before the chase, because it is big
 func _call_heli():
-	if heli_parts.is_empty(): _make_heli()
+	ready_helicopter()
 	heli = heli_parts.node; heli.visible = true; if shots.has("helicopter"): shots.helicopter.play()
 	heli_st = {phase = "come", t = 0.0, all = 0.0, fired = 0, hits = 0, flash = 0.0, s = maxf(5.0, g.me.s - 30), x = clampf(g.me.x + 2.0, -1.5, 5.0), h = 15.0, yaw = 0.0, v = g.me.v + 16, vx = 0.0, vh = 0.0, pitch = -0.2, roll = 0.0}
 func _make_heli():
