@@ -5,9 +5,9 @@ func _initialize():
 	await process_frame
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://menu/thumbs"))
 	for e in Profile.CARS:
-		var c := Car.make("police"); if e.id != "standard": c.mat.set_shader_parameter("albedo_tex", load("res://models/skins/%s.png" % e.id))
+		var c := Car.make("hero"); c.wear(e.id, 0); for g in c.glows: c.glow(g, 0)
 		for k in 4: c.wheels[k].rotation.y = PI if k % 2 == 0 else 0.0
-		await shoot(c, Vector2i(224, 144), Vector3(0, 0.72, 0), Vector3(-21, 7, -21), 6.6, "car_" + e.id)
+		await shoot(c, Vector2i(224, 144), Vector3(0, 0.72, 0), Vector3(-21, 7, -21), 7.1, "car_" + e.id)
 	quit()
 func shoot(n: Node3D, size: Vector2i, aim: Vector3, off: Vector3, fov: float, file: String):
 	var v := SubViewport.new(); v.size = size * 2; v.own_world_3d = true; v.transparent_bg = true; v.msaa_3d = Viewport.MSAA_4X; v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; root.add_child(v); v.add_child(n)

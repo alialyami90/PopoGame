@@ -60,7 +60,7 @@ func _in_chase(on: bool):
 # ---------------------------------------------------------------- dressing the car
 func wear(id: String):
 	if id == shown_car: return
-	shown_car = id; me.mat.set_shader_parameter("albedo_tex", load("res://models/police_albedo.png" if id == "standard" else "res://models/skins/%s.png" % id))
+	shown_car = id; me.wear(id, Profile.arrests)
 
 # ---------------------------------------------------------------- from menu to chase and back
 func start_chase():
